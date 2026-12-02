@@ -377,8 +377,14 @@ export async function listMessages(
   return (data as ChatMessage[]) || [];
 }
 
-// ─── 客服设置 ─────────────────────────────────
+// ─── 客服设置（30s 内存缓存，降低高频轮询的数据库压力） ─────────────────────────────────
+let settingsCache: { value: SupportSettings; at: number } | null = null;
+const SETTINGS_CACHE_TTL = 30_000;
+
 export async function getSupportSettings(): Promise<SupportSettings> {
+  if (settingsCache && Date.now() - settingsCache.at < SETTINGS_CACHE_TTL) {
+    return settingsCache.value;
+  }
   const supabase = getSupabaseAdminClient();
   const { data, error } = await supabase.from('system_settings').select('key, value');
   if (error) return DEFAULT_SETTINGS;
@@ -386,7 +392,7 @@ export async function getSupportSettings(): Promise<SupportSettings> {
   (data || []).forEach((r: { key: string; value: string }) => {
     map[r.key] = r.value;
   });
-  return {
+  const settings: SupportSettings = {
     online: (map['support_online'] as SupportSettings['online']) || DEFAULT_SETTINGS.online,
     work_start: map['support_work_start'] || DEFAULT_SETTINGS.work_start,
     work_end: map['support_work_end'] || DEFAULT_SETTINGS.work_end,
@@ -394,6 +400,8 @@ export async function getSupportSettings(): Promise<SupportSettings> {
     avatar: map['support_avatar'] || '',
     auto_replies: parseAutoReplies(map['support_auto_replies']),
   };
+  settingsCache = { value: settings, at: Date.now() };
+  return settings;
 }
 
 export async function updateSupportSettings(
@@ -420,6 +428,7 @@ export async function updateSupportSettings(
         .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
     }
   }
+  settingsCache = null;
   return getSupportSettings();
 }
 

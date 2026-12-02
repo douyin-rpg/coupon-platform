@@ -165,6 +165,8 @@ export default function KefuWorkbenchPage() {
   const [historyKeyword, setHistoryKeyword] = useState('');
   const [historyResults, setHistoryResults] = useState<{ id: string; conversationId: string; sender: string; content: string; createdAt: string; userName: string }[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historySender, setHistorySender] = useState<'all' | 'user' | 'admin'>('all');
+  const [historyRange, setHistoryRange] = useState<'all' | 'today' | '7d' | '30d'>('all');
   const [notifications, setNotifications] = useState<{ id: string; type: string; title: string; content: string; is_read: boolean; created_at: string }[]>([]);
   const [notifUnread, setNotifUnread] = useState(0);
   const [showStats, setShowStats] = useState(false);
@@ -277,20 +279,29 @@ export default function KefuWorkbenchPage() {
     }
   }, [showSettings, settings.auto_replies]);
 
-  const fetchHistory = useCallback(async (keyword: string) => {
-    setHistoryLoading(true);
-    try {
-      const res = await fetch(`/api/admin/support/history?keyword=${encodeURIComponent(keyword)}&limit=50`);
-      if (res.ok) {
-        const data = await res.json();
-        setHistoryResults(data.messages || []);
+  const fetchHistory = useCallback(
+    async (
+      keyword: string,
+      sender: 'all' | 'user' | 'admin' = 'all',
+      range: 'all' | 'today' | '7d' | '30d' = 'all',
+    ) => {
+      setHistoryLoading(true);
+      try {
+        const res = await fetch(
+          `/api/admin/support/history?keyword=${encodeURIComponent(keyword)}&sender=${sender}&range=${range}&limit=50`,
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setHistoryResults(data.messages || []);
+        }
+      } catch {
+        // ignore
+      } finally {
+        setHistoryLoading(false);
       }
-    } catch {
-      // ignore
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -678,16 +689,36 @@ export default function KefuWorkbenchPage() {
     });
   };
 
-  // 轮询兜底（WS 断开时 2s 刷新会话列表 + 当前会话消息，保证前后端可交流）
+  // 轮询兜底：自适应间隔（有当前会话 2.5s / 空闲 6s / 页面隐藏 20s），降低高并发时数据库压力
   useEffect(() => {
     if (connected) return;
-    const timer = setInterval(() => {
-      fetchConversations();
-      // 关键：同步刷新当前正在查看的会话消息，否则 WS 断开时收不到用户新消息
-      const id = activeRef.current;
-      if (id) loadMessages(id, true);
-    }, 2000);
-    return () => clearInterval(timer);
+    let timer: number | null = null;
+    let cancelled = false;
+    const schedule = () => {
+      if (cancelled) return;
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      const delay = hidden ? 20_000 : activeRef.current ? 2_500 : 6_000;
+      timer = window.setTimeout(async () => {
+        await fetchConversations();
+        const id = activeRef.current;
+        if (id) await loadMessages(id, true);
+        schedule();
+      }, delay);
+    };
+    const onVisibility = () => {
+      if (!document.hidden) {
+        void fetchConversations();
+        const id = activeRef.current;
+        if (id) void loadMessages(id, true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    schedule();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [connected, fetchConversations, loadMessages]);
 
   // 发送
@@ -1141,7 +1172,7 @@ export default function KefuWorkbenchPage() {
             <button
               onClick={() => {
                 setLeftPanel('history');
-                if (!historyResults.length) void fetchHistory('');
+                if (!historyResults.length) void fetchHistory(historyKeyword, historySender, historyRange);
               }}
               className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all relative ${
                 leftPanel === 'history'
@@ -1327,6 +1358,44 @@ export default function KefuWorkbenchPage() {
                 </h2>
                 <span className="text-[10px] text-gray-300">{historyResults.length} 条</span>
               </div>
+              <div className="flex items-center justify-between border-b border-gray-100 px-3 py-2">
+                <div className="flex items-center gap-1">
+                  {([
+                    { key: 'all', label: '全部' },
+                    { key: 'user', label: '用户' },
+                    { key: 'admin', label: '客服' },
+                  ] as const).map(tab => (
+                    <button
+                      key={tab.key}
+                      onClick={() => {
+                        setHistorySender(tab.key);
+                        void fetchHistory(historyKeyword, tab.key, historyRange);
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${
+                        historySender === tab.key
+                          ? 'bg-[#1890FF] font-medium text-white'
+                          : 'text-gray-400 hover:bg-gray-50'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  value={historyRange}
+                  onChange={e => {
+                    const next = e.target.value as 'all' | 'today' | '7d' | '30d';
+                    setHistoryRange(next);
+                    void fetchHistory(historyKeyword, historySender, next);
+                  }}
+                  className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-500 outline-none focus:border-[#1890FF]"
+                >
+                  <option value="all">全部时间</option>
+                  <option value="today">今天</option>
+                  <option value="7d">近 7 天</option>
+                  <option value="30d">近 30 天</option>
+                </select>
+              </div>
               <div className="px-3 py-2.5 border-b border-gray-100">
                 <div className="flex items-center gap-1.5">
                   <div className="flex flex-1 items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-2.5 py-1.5 focus-within:border-[#1890FF]/50 focus-within:bg-white">
@@ -1335,14 +1404,14 @@ export default function KefuWorkbenchPage() {
                       value={historyKeyword}
                       onChange={e => setHistoryKeyword(e.target.value)}
                       onKeyDown={e => {
-                        if (e.key === 'Enter') void fetchHistory(historyKeyword);
+                        if (e.key === 'Enter') void fetchHistory(historyKeyword, historySender, historyRange);
                       }}
                       placeholder="搜索聊天内容"
                       className="flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-gray-300"
                     />
                   </div>
                   <button
-                    onClick={() => void fetchHistory(historyKeyword)}
+                    onClick={() => void fetchHistory(historyKeyword, historySender, historyRange)}
                     className="rounded-lg bg-[#1890FF] px-2.5 py-1.5 text-[11px] text-white hover:bg-[#0f7ae5]"
                   >
                     搜索
@@ -1354,27 +1423,49 @@ export default function KefuWorkbenchPage() {
                 {!historyLoading && historyResults.length === 0 && (
                   <p className="py-10 text-center text-[11.5px] text-gray-300">没有匹配的消息</p>
                 )}
-                {historyResults.map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      selectConversation(item.conversationId);
-                      setLeftPanel('conversations');
-                    }}
-                    className="w-full border-b border-gray-50 px-4 py-2.5 text-left hover:bg-gray-50"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-gray-600 truncate">{item.userName}</span>
-                      <span className="text-[9.5px] text-gray-300 flex-shrink-0">{formatTime(item.createdAt)}</span>
+                {(() => {
+                  const groups: { label: string; items: typeof historyResults }[] = [];
+                  const today = new Date().toDateString();
+                  const yesterday = new Date(Date.now() - 86400000).toDateString();
+                  historyResults.forEach(item => {
+                    const d = new Date(item.createdAt);
+                    const label =
+                      d.toDateString() === today
+                        ? '今天'
+                        : d.toDateString() === yesterday
+                          ? '昨天'
+                          : `${d.getMonth() + 1}/${d.getDate()}`;
+                    const group = groups.find(g => g.label === label);
+                    if (group) group.items.push(item);
+                    else groups.push({ label, items: [item] });
+                  });
+                  return groups.map(group => (
+                    <div key={group.label}>
+                      <div className="bg-gray-50/70 px-4 py-1 text-[10px] text-gray-400">{group.label}</div>
+                      {group.items.map(item => (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            selectConversation(item.conversationId);
+                            setLeftPanel('conversations');
+                          }}
+                          className="w-full border-b border-gray-50 px-4 py-2.5 text-left hover:bg-gray-50"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium text-gray-600 truncate">{item.userName}</span>
+                            <span className="text-[9.5px] text-gray-300 flex-shrink-0">{formatTime(item.createdAt)}</span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11.5px] text-gray-500">
+                            <span className={`mr-1 text-[10px] ${item.sender === 'admin' ? 'text-[#1890FF]' : 'text-emerald-600'}`}>
+                              {item.sender === 'admin' ? '[客服]' : '[用户]'}
+                            </span>
+                            {item.content}
+                          </p>
+                        </button>
+                      ))}
                     </div>
-                    <p className="mt-0.5 truncate text-[11.5px] text-gray-500">
-                      <span className={`mr-1 text-[10px] ${item.sender === 'admin' ? 'text-[#1890FF]' : 'text-emerald-600'}`}>
-                        {item.sender === 'admin' ? '[客服]' : '[用户]'}
-                      </span>
-                      {item.content}
-                    </p>
-                  </button>
-                ))}
+                  ));
+                })()}
               </div>
             </>
           ) : leftPanel === 'notifications' ? (

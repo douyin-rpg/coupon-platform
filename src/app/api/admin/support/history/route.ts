@@ -13,6 +13,8 @@ export async function GET(request: NextRequest) {
 
     const keyword = (request.nextUrl.searchParams.get('keyword') || '').trim();
     const limit = Math.min(Number(request.nextUrl.searchParams.get('limit') || 50), 100);
+    const sender = request.nextUrl.searchParams.get('sender') || 'all';
+    const range = request.nextUrl.searchParams.get('range') || 'all';
 
     const supabase = getSupabaseAdminClient();
     let query = supabase
@@ -24,6 +26,18 @@ export async function GET(request: NextRequest) {
       .limit(limit);
 
     if (keyword) query = query.ilike('content', `%${keyword}%`);
+    if (sender === 'user' || sender === 'admin') query = query.eq('sender', sender);
+
+    const now = Date.now();
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    if (range === 'today') {
+      query = query.gte('created_at', startOfToday.toISOString());
+    } else if (range === '7d') {
+      query = query.gte('created_at', new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString());
+    } else if (range === '30d') {
+      query = query.gte('created_at', new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString());
+    }
 
     const { data, error } = await query;
     if (error) return NextResponse.json({ error: '查询失败' }, { status: 500 });

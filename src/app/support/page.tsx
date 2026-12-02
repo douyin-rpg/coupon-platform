@@ -115,6 +115,7 @@ export default function SupportPage() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollBoxRef = useRef<HTMLDivElement | null>(null);
   const lastCreatedRef = useRef('');
+  const lastActivityRef = useRef(Date.now());
   const pendingTimers = useRef<Map<string, number>>(new Map());
   const toastTimer = useRef<number | null>(null);
   const wsFailRef = useRef(0);
@@ -315,10 +316,11 @@ export default function SupportPage() {
     setConnected(false);
   }, [pollingMode]);
 
-  // 轮询兜底（增量拉取，WS 断开时也能收到新消息/已读状态）
+  // 轮询兜底：自适应间隔（有活跃会话 2.5s / 空闲 8s / 页面隐藏 20s），降低高并发时数据库压力
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
+    let timer: number | null = null;
     const tick = async () => {
       try {
         const after = lastCreatedRef.current;
@@ -330,6 +332,7 @@ export default function SupportPage() {
         if (data.settings) setSettings(data.settings as SupportSettings);
         const incoming = (data.messages || []) as ChatMessage[];
         if (incoming.length) {
+          lastActivityRef.current = Date.now();
           setMessages((prev) => mergeMessages(prev, incoming));
           updateLastCreated(incoming);
           if (incoming.some((m) => m.sender === 'admin')) {
@@ -343,12 +346,25 @@ export default function SupportPage() {
         // ignore
       }
     };
-    const timer = window.setInterval(() => {
-      if (!connected) void tick();
-    }, 2500);
+    const schedule = () => {
+      if (cancelled) return;
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      const active = Date.now() - lastActivityRef.current < 60_000;
+      const delay = hidden ? 20_000 : active ? 2_500 : 8_000;
+      timer = window.setTimeout(async () => {
+        if (!connected) await tick();
+        schedule();
+      }, delay);
+    };
+    const onVisibility = () => {
+      if (!document.hidden && !connected) void tick();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    schedule();
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [user, connected, updateLastCreated, markRead, scrollToBottom]);
 
@@ -382,6 +398,7 @@ export default function SupportPage() {
       previewUrl?: string,
     ) => {
       if (!content) return;
+      lastActivityRef.current = Date.now();
       const clientMsgId = `c${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
       setPending((prev) => [
         ...prev,
