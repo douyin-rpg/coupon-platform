@@ -1,0 +1,347 @@
+{
+ "generatedAt": "2026-12-02",
+ "source": "https://www.douyin9855.cyou",
+ "categories": [
+  {
+   "name": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true
+  },
+  {
+   "name": "优惠券简介",
+   "group": "资讯中心",
+   "icon": "🎫",
+   "isAnnouncement": true
+  },
+  {
+   "name": "核心产品与服务",
+   "group": "帮助中心",
+   "icon": "🧩",
+   "isAnnouncement": false
+  },
+  {
+   "name": "兴趣电商研究院",
+   "group": "帮助中心",
+   "icon": "🔎",
+   "isAnnouncement": false
+  },
+  {
+   "name": "学习中心",
+   "group": "帮助中心",
+   "icon": "📚",
+   "isAnnouncement": false
+  },
+  {
+   "name": "商家入驻",
+   "group": "帮助中心",
+   "icon": "🏪",
+   "isAnnouncement": false
+  },
+  {
+   "name": "关于我们",
+   "group": "帮助中心",
+   "icon": "ℹ️",
+   "isAnnouncement": false
+  }
+ ],
+ "articles": [
+  {
+   "title": "活动介绍",
+   "content": "尊敬的各位优质商家\n\n一、参与商家与权益\n\n（一）优质商家\n满足以下条件的商家，可获得邀请进行平价抢券，按券面价值平价获取优惠券，用于店铺营销与新客转化：\n\n• 年营业额：5,000万及以上；\n\n• 店铺评分：90分及以上。\n\n抢券后多余未使用的优惠券，可申请给未达标商家按券面价值的105%（溢价5%） 进行回收！\n\n（二）普通商家\n其他正常经营商家，可参与优惠券回收活动：回收优惠券后，可拆分为多张小额优惠券，放入本店活动专区，供店铺用户免费领取，帮助沉淀回头客、提升店铺流量。\n其中，回收优质商家申请回兑的优惠券，按券面价值的105%（溢价5%） 支付。\n\n本次活动已经通过了公安、工商、市场监管局三部门的审批。具体的审批信息您可以在抖音公司发送给您的商家邮箱信息或者手机短信中的商家邀请函内查看，在给您发送的商家邀请函内附有该活动备案号，专属客服电话，以及本活动的三政府部门的审批公章",
+   "imageUrl": null,
+   "category": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true,
+   "sortOrder": 1,
+   "sourceId": "103"
+  },
+  {
+   "title": "抢券时间",
+   "content": "抢券说明\n\n抢券时间为\n\n早间10:00至11:00。\n\n午间15:30至16:30。\n\n晚间19:00至20:00。",
+   "imageUrl": null,
+   "category": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true,
+   "sortOrder": 2,
+   "sourceId": "102"
+  },
+  {
+   "title": "注册码说明",
+   "content": "注册码说明\n\n注册码获取方式：抖音官方会通过短信、电话或者商家邮箱向符合条件的商家发送邀请函，邀请函中包含商家注册码与序列号。\n\n注册码使用注意事项：官方向您发送的商家注册码最多可支持注册3个活动账户，且同一注册码所注册活动账户均关联账户隶属于同一商家！",
+   "imageUrl": null,
+   "category": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true,
+   "sortOrder": 3,
+   "sourceId": "101"
+  },
+  {
+   "title": "回兑说明",
+   "content": "回兑说明\n\n① 抢券后需要点击申请回兑，提交后系统会准时回收给商家。\n\n② 回收时间为每场活动结束时准时进行回收。",
+   "imageUrl": null,
+   "category": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true,
+   "sortOrder": 4,
+   "sourceId": "30"
+  },
+  {
+   "title": "提现说明",
+   "content": "提现说明\n\n提现需绑定与账户实名信息统一的银行账户，绑定收款银行账户时请仔细核对检查姓名与卡号正确不误再确认绑定。姓名与银行卡填写错误提现无法到账，需联系客服处理。\n\n提现需在非抢券时间进行\n\n首次存款需要进行抢购优惠券才能提现，未抢购过优惠券提现系统将会自动驳回。\n\n参与领取平台相关福利，需达到领取福利的要求才能进行提现。\n\n提现金额最低100元，最高100万元！超出请联系客服完成提现（超100万提现需申报银行处理提现交易）！\n\n提现10分钟内到账，若高峰期则最迟一至三小时内到账。",
+   "imageUrl": null,
+   "category": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true,
+   "sortOrder": 5,
+   "sourceId": "28"
+  },
+  {
+   "title": "帮助提示",
+   "content": "帮助提示\n\n若您在活动途中遇到任何问题可向在线客服咨询或查看您的商家邀请函上的专属语言客服电话进行咨询！客服团队竭诚向各商家提供百分百服务！\n\n客服工作时间：早10:00~晚22:00",
+   "imageUrl": null,
+   "category": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true,
+   "sortOrder": 6,
+   "sourceId": "27"
+  },
+  {
+   "title": "信用分说明",
+   "content": "信用分说明\n\n信用分是对一个活动账户的评估与信用的代表！\n\n每个用户的信用分为：500分，请保持良好的信用。信用分低于500分，账号则无法正常使用，需联系客服恢复信用分。信用分是对一个活动账户的评估与信用的代表！",
+   "imageUrl": null,
+   "category": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true,
+   "sortOrder": 7,
+   "sourceId": "25"
+  },
+  {
+   "title": "活动公告",
+   "content": "本次活动仅对商家开放，并非面向所有抖音用户。本次活动主要目的是促进平台的活跃度，希望能为优质商家增加商品曝光度，吸引更多的顾客，同时也能留住顾客。感谢您的关注与支持！望广大商家积极踊跃参与！\n\n活动截止至优惠券库存清空为止！活动结束前会发布公告告知各商家！同时平台不会关闭，会留有充足时间给予商家提现账户内剩余资金！",
+   "imageUrl": null,
+   "category": "网站公告",
+   "group": "资讯中心",
+   "icon": "📢",
+   "isAnnouncement": true,
+   "sortOrder": 8,
+   "sourceId": "1"
+  },
+  {
+   "title": "优惠券的使用规则",
+   "content": "优惠券的使用规则\n\n抢购的优惠券可使用商家工作台拆分为小额优惠券上架于您的网店店铺内！\n\n同时也可将优惠券进行回兑由系统安排商家进行回收！\n\n优惠券不可直接转赠！使用商家工作台上架优惠券需将您的活动账户与您的网店账户关联！\n\n优惠券进行拆分后低于1000面值的券将无法回兑！",
+   "imageUrl": null,
+   "category": "优惠券简介",
+   "group": "资讯中心",
+   "icon": "🎫",
+   "isAnnouncement": true,
+   "sortOrder": 9,
+   "sourceId": "100"
+  },
+  {
+   "title": "优惠券类型",
+   "content": "优惠券类型\n\n1.优惠券：由平台/商家/达人制券，向符合领券条件的用户发放，下单时用于抵减商品价格的营销推广工具；\n\n优惠券共有3种类型：官方券/商家券/主播券；\n\n2.官方券：由平台设置的优惠券，可在用户购买平台内指定店铺或商品时，抵减优惠券对应的优惠金额，官方券由平台承担优惠券上的优惠金额，商家就已核销的优惠券向平台开具优惠券对应金额！\n\n3.商家券：由商家设置的优惠券，用户可在店铺内购买指定商品时，抵减优惠券对应金额，商家券由商家承担优惠券上的优惠金额。\n\n4.主播券：由主播设置的优惠券，用户可在直播间内购买指定商品时，抵减优惠券对应金额，主播券由主播承担优惠券上的优惠金额。",
+   "imageUrl": null,
+   "category": "优惠券简介",
+   "group": "资讯中心",
+   "icon": "🎫",
+   "isAnnouncement": true,
+   "sortOrder": 10,
+   "sourceId": "34"
+  },
+  {
+   "title": "优惠券的适用范围",
+   "content": "优惠券的适用范围\n\n不同类型优惠券适用的商品范围不相同：\n\n1.官方券：可适用于平台指定店铺或商品，无法使用优惠券的商品，在商品详情页将不展示优惠券。\n\n2.店铺券：可适用于发放优惠券的店铺内指定商品 (部分或全部)。\n\n3.主播券：可适用于发放优惠券的直播间内指定商品(部分或全部)。",
+   "imageUrl": null,
+   "category": "优惠券简介",
+   "group": "资讯中心",
+   "icon": "🎫",
+   "isAnnouncement": true,
+   "sortOrder": 11,
+   "sourceId": "33"
+  },
+  {
+   "title": "西瓜视频",
+   "content": "专注高品质原创内容的短视频平台\n\n相关链接：\n- 专注高品质原创内容的短视频平台：https://www.ixigua.com/",
+   "imageUrl": null,
+   "category": "核心产品与服务",
+   "group": "帮助中心",
+   "icon": "🧩",
+   "isAnnouncement": false,
+   "sortOrder": 12,
+   "sourceId": "99"
+  },
+  {
+   "title": "今日头条",
+   "content": "基于AI算法的个性化新闻资讯平台\n\n相关链接：\n- 基于AI算法的个性化新闻资讯平台：https://www.toutiao.com/?wid=1760511903448",
+   "imageUrl": null,
+   "category": "核心产品与服务",
+   "group": "帮助中心",
+   "icon": "🧩",
+   "isAnnouncement": false,
+   "sortOrder": 13,
+   "sourceId": "98"
+  },
+  {
+   "title": "抖音App",
+   "content": "全球月活用户超10亿的短视频社交平台，提供UGC和PGC内容，涵盖娱乐、时尚、教育等多元领域\n\n相关链接：\n- 全球月活用户超10亿的短视频社交平台，提供UGC和PGC内容，涵盖娱乐、时尚、教育等多元领域：https://www.douyin.com/?enter_recommend_method=feed_click&recommend=1",
+   "imageUrl": null,
+   "category": "核心产品与服务",
+   "group": "帮助中心",
+   "icon": "🧩",
+   "isAnnouncement": false,
+   "sortOrder": 14,
+   "sourceId": "97"
+  },
+  {
+   "title": "案例中心",
+   "content": "DOU CASE | 2023专题案例集-Vol.1 会员营销\n\n相关链接：\n- DOU CASE | 2023专题案例集-Vol.1 会员营销：https://bytedance.feishu.cn/file/boxcnHeIG681E6HfvcC7AdyJxiw",
+   "imageUrl": "https://vi.5681353.vip/attachment/2025-10/2025101515210017664x.jpg",
+   "category": "兴趣电商研究院",
+   "group": "帮助中心",
+   "icon": "🔎",
+   "isAnnouncement": false,
+   "sortOrder": 15,
+   "sourceId": "96"
+  },
+  {
+   "title": "策略观点",
+   "content": "新电商思维：眼光向远看，内容向厚做 | 特别策划\n\n抖音电商FACT+：以内容复利穿透增长周期\n\n为什么抖音电商是最有可能实现“种拔草”一体化的平台？\n\n相关链接：\n- 点击查看：https://www.douyinec.com/content?id=aHWjyeT5SiCc\n- 点击查看：https://www.douyinec.com/content?id=aHWjyeT5So56\n- 点击查看：https://www.douyinec.com/content?id=aHWjyc6q4SdA",
+   "imageUrl": "https://p3-ecom-school.byteimg.com/tos-cn-i-b3038pf83b/79a867615c054ccfb8d1073c4f45fa28~tplv-b3038pf83b-image.jpg",
+   "category": "兴趣电商研究院",
+   "group": "帮助中心",
+   "icon": "🔎",
+   "isAnnouncement": false,
+   "sortOrder": 16,
+   "sourceId": "95"
+  },
+  {
+   "title": "研究报告",
+   "content": "（本文内容为图片，详见下方配图）",
+   "imageUrl": "https://p9-ecom-school-library-sign.ecombdimg.com/tos-cn-i-nosaxvqoqg/4e343b8f53f34d6ca46bc092c8ab1baf~tplv-nosaxvqoqg-image.png?x-expires=1970553097&x-signature=lWB2ZhiCrglvoWilGqGblptOXIE%3D",
+   "category": "兴趣电商研究院",
+   "group": "帮助中心",
+   "icon": "🔎",
+   "isAnnouncement": false,
+   "sortOrder": 17,
+   "sourceId": "94"
+  },
+  {
+   "title": "课程中心",
+   "content": "相关内容请访问以下链接：\n\n相关链接：\n- 点击查看：https://school.jinritemai.com/doudian/web/subject",
+   "imageUrl": null,
+   "category": "学习中心",
+   "group": "帮助中心",
+   "icon": "📚",
+   "isAnnouncement": false,
+   "sortOrder": 18,
+   "sourceId": "87"
+  },
+  {
+   "title": "功能中心",
+   "content": "相关内容请访问以下链接：\n\n相关链接：\n- 点击查看：https://school.jinritemai.com/doudian/web/funcs",
+   "imageUrl": null,
+   "category": "学习中心",
+   "group": "帮助中心",
+   "icon": "📚",
+   "isAnnouncement": false,
+   "sortOrder": 19,
+   "sourceId": "86"
+  },
+  {
+   "title": "规则中心",
+   "content": "规则议事厅 规则你来评\n\n128.2万人已参与投票\n\n参与投票\n\n相关链接：\n- 参与投票：https://school.jinritemai.com/doudian/web/rules/ruleHouse?tabKey=rules&from=douyinofficial_table&btm_ppre=a4977.b4369.c0.d0&btm_pre=a4977.b31122.c0.d0&btm_show_id=c075c274-f8ab-42df-b71c-f8b8e3aa2595",
+   "imageUrl": null,
+   "category": "学习中心",
+   "group": "帮助中心",
+   "icon": "📚",
+   "isAnnouncement": false,
+   "sortOrder": 20,
+   "sourceId": "85"
+  },
+  {
+   "title": "案例中心",
+   "content": "相关内容请访问以下链接：\n\n相关链接：\n- 点击查看：https://school.jinritemai.com/doudian/web/ecomcase",
+   "imageUrl": null,
+   "category": "学习中心",
+   "group": "帮助中心",
+   "icon": "📚",
+   "isAnnouncement": false,
+   "sortOrder": 21,
+   "sourceId": "84"
+  },
+  {
+   "title": "境内商家",
+   "content": "（本文内容为图片，详见下方配图）",
+   "imageUrl": "https://p3-ecop-imagex.byteimg.com/tos-cn-i-5bio2hw93e/0422a5fb2f0d49bb99aea21f21c0ba6e~tplv-5bio2hw93e-origin.png",
+   "category": "商家入驻",
+   "group": "帮助中心",
+   "icon": "🏪",
+   "isAnnouncement": false,
+   "sortOrder": 22,
+   "sourceId": "93"
+  },
+  {
+   "title": "即时零售",
+   "content": "相关内容请访问以下链接：\n\n相关链接：\n- 点击查看：https://fxg.jinritemai.com/instant-retail?source=oldpctop",
+   "imageUrl": "https://wwwww.84861355.vip/attachment/2025-10/2025101516072717649a.png",
+   "category": "商家入驻",
+   "group": "帮助中心",
+   "icon": "🏪",
+   "isAnnouncement": false,
+   "sortOrder": 23,
+   "sourceId": "92"
+  },
+  {
+   "title": "跨境商家",
+   "content": "相关内容请访问以下链接：\n\n相关链接：\n- 点击查看：https://b.guantou.com/enter?source=quality_page",
+   "imageUrl": "https://wwwww.84861355.vip/attachment/2025-10/2025101516045617612n.png",
+   "category": "商家入驻",
+   "group": "帮助中心",
+   "icon": "🏪",
+   "isAnnouncement": false,
+   "sortOrder": 24,
+   "sourceId": "91"
+  },
+  {
+   "title": "公司简介",
+   "content": "抖音电商是北京空间变换科技有限公司运营的兴趣电商平台，致力于成为用户发现并获得优价好物的首选平台。平台通过短视频、直播等内容形式连接商品与用户，提供个性化消费体验，业务涵盖内容场与货架场景，设有\"商城\"\"搜索\"等板块，并推出\"富域计划\"\"看见手艺计划\"等专项扶持商家。\n\n平台发展经历了几个关键阶段：\n\n2018年3月开始布局电商业务，初期通过购物车按钮跳转至淘宝\n\n2020年6月字节跳动正式成立电商业务部，明确电商为战略级业务\n\n2021年4月提出\"兴趣电商\"概念，主动帮助消费者发现潜在需求\n\n2024年上线独立的\"抖音商城\"App，进一步完善电商闭环\n\n抖音电商采用\"内容+货架\"双轮驱动模式，通过短视频、直播等内容场域与商城、搜索等货架场域相结合，既满足用户潜在购物兴趣，又满足主动购物需求。平台提供一站式全链经营服务，包括开店、营销、物流等完整生态及产品服务，助力商家经营提效。\n\n根据最新数据，抖音电商2024年GMV约达3.5万亿元，同比增长30%，已超过京东，成为中国电商行业第三大平台。平台年售商品超300亿件，店播商家超1.4万家实现百万级。\n\n平台的使命是\"没有难卖的优价好物，让美好生活触手可得\"，愿景是成为用户发现并获得优价好物的首选平台。",
+   "imageUrl": null,
+   "category": "关于我们",
+   "group": "帮助中心",
+   "icon": "ℹ️",
+   "isAnnouncement": false,
+   "sortOrder": 25,
+   "sourceId": "90"
+  },
+  {
+   "title": "联系我们",
+   "content": "可点击在线客服进行咨询！更多服务问题可拨打邀请函内附带的专属语音客服电话进行咨询！",
+   "imageUrl": null,
+   "category": "关于我们",
+   "group": "帮助中心",
+   "icon": "ℹ️",
+   "isAnnouncement": false,
+   "sortOrder": 26,
+   "sourceId": "89"
+  },
+  {
+   "title": "乡村振兴奖",
+   "content": "“抖音乡村计划”是由抖音集团发起的专注于乡村发展的公益项目，依托公司数字化的技术和能力，从农产品销售、乡村文旅、人才培育、信息普惠、慈善募捐等维度，传播乡村文化，宣传乡村美景好物，助力农民增收、产业增效。\n\n“抖音乡村计划”包含四个项目：“山货上头条”聚焦乡村产业，通过建立商品标准、巩固商业基础、发展市场主体、拓展营销渠道、培育区域公用品牌的方法，助力乡村产业发展，带动农户增收就业。“山里DOU是好风光” 基于抖音平台的技术和能力，通过整合“人、文、旅”打造乡村文旅的消费新场景，探索实现乡村文旅资源价值的新业态。“乡村守护人”以助力乡村发展的“人”为基础，链接社会各界力量建立资源平台，共同助力乡村发展。“乡村英才计划”是抖音数字学堂为促进乡村发展、推动乡村数字化人才培养发起的公益项目。面向乡村发展的企业、个人和青年学生提供商业管理、数字新媒体和产业数字化相关的知识、技能和素养培训。\n\n助力农特产品销售。基于抖音的电商能力，抖音公益和抖音电商聚焦乡村产业，通过巩固产业基础、培育市场主体、拓展营销渠道等手段，共同打造了“山货上头条”助农项目，助力乡村产业提质增效，提升区域公用品牌价值，带动农户增收就业。2021年9月至2022年9月，平台共助力28.3亿单农特产通过抖音电商出村进城、卖向大江南北。平台三农电商达人数量同比增长252%，农货商家数量同比增长152%。从2021年9月至2022年9月，平台三农电商挂车短视频播放了2873亿次，电商直播间里讲解农产品的时长累计达到3195万小时。商城带动的农特产销量同比增长了527%，搜索和店铺橱窗带动的农特产销量同比增幅也都在300%以上。2022年9月至2023年9月，抖音电商共助销农特产47.3亿单，平均每天就有1300万个农特产的包裹，通过抖音电商销往全国各地，货架场景带动的农特产销量同比增幅达到137%。\n\n助力乡村文旅数字提升。基于抖音的生活服务能力，抖音公益和抖音生活服务整合“人、文、旅”，打造产业经营阵地、培育精品目的地、盘活营销渠道，共同打造了“山里DOU是好风光”公益项目，建立数实融合的乡村文旅消费业态，助力乡村文旅产业发展。2022年，该项目落地贵州、广西、四川等10个省份，覆盖400多个县域，助力2000余个乡村文旅商家、销售乡村文旅产品超4亿元。2023年4月17日，抖音生活服务发布《乡村文旅数据报告》。2022年4月至2023年4月，抖音新增乡村内容数超4.59亿个，播放量超23901亿次，同比增长65%。其中，乡村文旅打卡点有15万余个，内容超6000万个。2023年，山里DOU是好风光已在浙江、福建、陕西、广西等地开展相关落地公益活动，乡村文旅长期扶持计划涉及云南、重庆、江西、贵州等十省份，线上活动覆盖全国31个省份830余个县域，共有超1.5万个乡村文旅经营主体参加，累计成交额超18亿元，相关抖音话题播放量超30亿次。\n\n数字人才培育提升乡村发展潜力。乡村英才计划围绕产业在抖音平台上发展的人，通过培育流量的来源——个人/小规模经营主体（创作者），让更多的个体获取流量，并在抖音平台上实现就业和收益。截至2022年，“乡村英才计划”已经覆盖8个省30市，完成培训人次20万人，合作院校700余家，累计建立师资库100余人，精品视频课程资源260余节，资源容量6000分钟。2022年，乡村商学堂和47家学员企业开展了为期半年以上的学习，在学习期间，学员企业整体增长势能强劲，47家学员企业，年营收增长率达到47.8%，对比2021年年营收增长率18.1%，企业增速进一步加快，总体市场竞争力增强。同时，学员企业持续进行商业模式创新，加速二三产融合，拓展各类渠道，加速抖音等线上平台业务布局，消费端业务营收占比达到37.0%，较2021年提升14.1个百分点。\n\n聚集头部创作者，带动社会各界投身乡村发展。由抖音公益发起的“乡村守护人”公益项目，依托庞大的数字农人群体，以助力乡村发展的“人”为基础，通过创作者招募与运营、搭建资源平台、提升影响力，链接社会各界力量，共同助力乡村发展。此处的“人”，不仅包含独立的个人，也包含企业、公益机构、行业机构、媒体等致力于乡村发展的各类社会组织。2022年至2023年，抖音新增乡村内容4.5亿条，播放量超过2.3万亿次。“乡村守护人”项目扶持各类专业人才超过万名，扶持地域遍布全国各地，专业覆盖三农、美食、知识科普、电商、旅游探访、文化艺术、公益、基层治理等领域。这些人才带动各地助农产品销售额达30亿元，乡村优质内容传播超过4500亿次。",
+   "imageUrl": null,
+   "category": "关于我们",
+   "group": "帮助中心",
+   "icon": "ℹ️",
+   "isAnnouncement": false,
+   "sortOrder": 27,
+   "sourceId": "88"
+  }
+ ]
+}

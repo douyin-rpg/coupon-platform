@@ -99,6 +99,22 @@ export default function AdminArticlesPage() {
     setShowForm(true);
   };
 
+  const handleImportDefaults = async () => {
+    if (!confirm('导入平台公告/帮助中心文章（共 27 篇，已存在则更新）？')) return;
+    try {
+      setLoading(true);
+      const res = await fetch('/api/admin/articles/import-defaults', { method: 'POST' });
+      const data = await res.json();
+      if (data.error) { alert(data.error); return; }
+      alert(`导入完成：新增 ${data.inserted} 篇，更新 ${data.updated} 篇，分类 ${data.categories} 个`);
+      fetchData();
+    } catch {
+      alert('导入失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     if (!confirm('确定删除此文章？')) return;
     try {
@@ -117,6 +133,9 @@ export default function AdminArticlesPage() {
           <p className="admin-page-sub">维护内容文章、公告标记与浏览量</p>
         </div>
         <div className="admin-page-actions">
+          <button onClick={handleImportDefaults} disabled={loading} className="dq-btn dq-btn-outline">
+            导入平台公告文章
+          </button>
           <button onClick={() => { setShowForm(true); setEditingId(null); setForm({ title: '', content: '', category_id: '', image_url: '', view_count: 0, is_published: true, is_announcement: false, sort_order: 0 }); }}
             className="dq-btn dq-btn-primary">
             新增文章

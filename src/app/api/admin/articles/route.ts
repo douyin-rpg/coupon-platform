@@ -10,10 +10,25 @@ export async function GET(request: NextRequest) {
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from('articles')
-      .select('id, title, content, category_id, image_url, is_published, is_announcement, sort_order, view_count, created_at, updated_at, article_categories(name)')
+      .select('id, title, content, category_id, image_url, is_published, is_announcement, sort_order, view_count, created_at, updated_at')
       .order('created_at', { ascending: false });
     if (error) throw error;
-    return NextResponse.json({ articles: data });
+
+    const list = data || [];
+    const categoryIds = [...new Set(list.map((a) => a.category_id).filter(Boolean))];
+    const categoryMap = new Map<string, { name: string }>();
+    if (categoryIds.length) {
+      const { data: cats } = await supabase
+        .from('article_categories')
+        .select('id, name')
+        .in('id', categoryIds);
+      (cats || []).forEach((c: { id: string; name: string }) => categoryMap.set(c.id, { name: c.name }));
+    }
+    const articles = list.map((a) => ({
+      ...a,
+      article_categories: a.category_id ? categoryMap.get(a.category_id) || null : null,
+    }));
+    return NextResponse.json({ articles });
   } catch {
     return NextResponse.json({ error: '获取文章失败' }, { status: 500 });
   }
