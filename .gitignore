@@ -165,3 +165,7 @@ Desktop.ini
 !.env.example
 assets/image_20261120205916029.png
 image_*.png
+
+# 部署密钥（服务器本地）
+deploy/.env.production
+
