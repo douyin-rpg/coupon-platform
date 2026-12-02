@@ -4,81 +4,134 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 
 interface NotificationItem {
   id: string;
-  type: 'order' | 'redemption' | 'withdrawal' | 'verification';
+  type: string;
   title: string;
   content: string;
   is_read: boolean;
   created_at: string;
 }
 
+const VOICE_TEXT: Record<string, string> = {
+  grab: '有新的抢券订单',
+  order: '有新的抢券订单',
+  redemption: '有新的回兑订单',
+  withdrawal: '有新的提现订单，请及时处理',
+  withdraw: '有新的提现订单，请及时处理',
+  verification: '有新的实名认证申请',
+};
+
+const WITHDRAWAL_LOOP_TEXT = '有新的提现订单，请及时处理';
+const WITHDRAWAL_LOOP_INTERVAL = 12_000;
+
 export function AdminNotification() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [pendingWithdrawals, setPendingWithdrawals] = useState(0);
   const [lastCheck, setLastCheck] = useState(new Date().toISOString());
   const audioCtxRef = useRef<AudioContext | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const withdrawalLoopRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastUnreadRef = useRef<Set<string>>(new Set());
+  const soundEnabledRef = useRef(true);
+  soundEnabledRef.current = soundEnabled;
 
-  // 播放提示音 - 使用 Web Audio API 生成
-  const playNotificationSound = useCallback((type: string) => {
-    if (!soundEnabled) return;
+  /** 语音播报（不支持时回退为提示音） */
+  const speak = useCallback((text: string) => {
+    if (!soundEnabledRef.current) return;
+    // 方便自动化测试/排查：记录最近一次播报内容
+    (window as Window & { __lastAdminVoice?: string }).__lastAdminVoice = text;
+    try {
+      const synth = window.speechSynthesis;
+      if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
+        if (synth.speaking || synth.pending) synth.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-CN';
+        utter.rate = 1;
+        utter.pitch = 1;
+        utter.volume = 1;
+        synth.speak(utter);
+        return;
+      }
+    } catch {
+      // 继续走提示音兜底
+    }
     try {
       const ctx = audioCtxRef.current || new AudioContext();
       audioCtxRef.current = ctx;
-
       const oscillator = ctx.createOscillator();
       const gainNode = ctx.createGain();
-
       oscillator.connect(gainNode);
       gainNode.connect(ctx.destination);
-
-      // 不同类型用不同音调
-      if (type === 'order') {
-        oscillator.frequency.setValueAtTime(880, ctx.currentTime); // A5 高音
-        oscillator.frequency.setValueAtTime(1100, ctx.currentTime + 0.15);
-        oscillator.frequency.setValueAtTime(1320, ctx.currentTime + 0.3);
-      } else if (type === 'redemption') {
-        oscillator.frequency.setValueAtTime(660, ctx.currentTime);
-        oscillator.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
-        oscillator.frequency.setValueAtTime(1100, ctx.currentTime + 0.3);
-      } else if (type === 'withdrawal') {
-        oscillator.frequency.setValueAtTime(523, ctx.currentTime);
-        oscillator.frequency.setValueAtTime(659, ctx.currentTime + 0.15);
-        oscillator.frequency.setValueAtTime(784, ctx.currentTime + 0.3);
-      } else {
-        oscillator.frequency.setValueAtTime(700, ctx.currentTime);
-      }
-
+      oscillator.frequency.setValueAtTime(880, ctx.currentTime);
       oscillator.type = 'sine';
-      gainNode.gain.setValueAtTime(0.3, ctx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-
+      gainNode.gain.setValueAtTime(0.25, ctx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.45);
       oscillator.start(ctx.currentTime);
-      oscillator.stop(ctx.currentTime + 0.5);
+      oscillator.stop(ctx.currentTime + 0.45);
     } catch {
-      // Web Audio API not available
+      // ignore
     }
-  }, [soundEnabled]);
+  }, []);
+
+  /** 查询待审核提现数量（提现循环播报的依据） */
+  const checkPendingWithdrawals = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/withdrawals', { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) return 0;
+      const data = await res.json();
+      const pending = (data.withdrawals || []).filter((w: { status?: string }) => w.status === 'pending').length;
+      setPendingWithdrawals(pending);
+      return pending;
+    } catch {
+      return 0;
+    }
+  }, []);
+
+  /** 启动/停止提现循环播报：只要有待审核提现就一直循环 */
+  const syncWithdrawalLoop = useCallback(
+    (pending: number) => {
+      if (!soundEnabledRef.current) {
+        if (withdrawalLoopRef.current) {
+          clearInterval(withdrawalLoopRef.current);
+          withdrawalLoopRef.current = null;
+        }
+        return;
+      }
+      if (pending > 0 && !withdrawalLoopRef.current) {
+        withdrawalLoopRef.current = setInterval(() => {
+          speak(WITHDRAWAL_LOOP_TEXT);
+        }, WITHDRAWAL_LOOP_INTERVAL);
+      } else if (pending === 0 && withdrawalLoopRef.current) {
+        clearInterval(withdrawalLoopRef.current);
+        withdrawalLoopRef.current = null;
+      }
+    },
+    [speak],
+  );
 
   const checkNotifications = useCallback(async () => {
     try {
       const res = await fetch(`/api/admin/notifications?since=${encodeURIComponent(lastCheck)}&limit=50`);
       if (!res.ok) return;
       const data = await res.json();
-
       const newItems: NotificationItem[] = data.notifications || [];
 
       if (newItems.length > 0) {
         setNotifications(prev => [...newItems, ...prev].slice(0, 100));
-        // 有未读的新通知时播放提示音（只对未读的播放一次）
+
         const newUnread = newItems.filter(n => !n.is_read && !lastUnreadRef.current.has(n.id));
         if (newUnread.length > 0) {
-          playNotificationSound(newUnread[0].type);
+          const speeches = Array.from(
+            new Set(newUnread.map(n => VOICE_TEXT[n.type] || '有新的后台通知')),
+          );
+          speak(speeches.join('；'));
           newUnread.forEach(n => lastUnreadRef.current.add(n.id));
-          // 仅在有新通知时自动展开，形成强通知效果
           setOpen(true);
+          if (newUnread.some(n => n.type === 'withdrawal' || n.type === 'withdraw')) {
+            void checkPendingWithdrawals().then(p => syncWithdrawalLoop(p));
+          }
         }
       }
 
@@ -87,19 +140,31 @@ export function AdminNotification() {
     } catch {
       // ignore
     }
-  }, [lastCheck, playNotificationSound]);
+  }, [lastCheck, speak, checkPendingWithdrawals, syncWithdrawalLoop]);
 
   useEffect(() => {
     // 初始化 AudioContext（需要用户交互后才能播放）
     const initAudio = () => {
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioContext();
+      try {
+        if (!audioCtxRef.current) audioCtxRef.current = new AudioContext();
+        // 首次交互时解锁语音播报并给一个确认音
+        if (soundEnabledRef.current) {
+          const synth = window.speechSynthesis;
+          if (synth && !synth.speaking) {
+            const utter = new SpeechSynthesisUtterance('语音播报已开启');
+            utter.lang = 'zh-CN';
+            synth.speak(utter);
+            (window as Window & { __lastAdminVoice?: string }).__lastAdminVoice = '语音播报已开启';
+          }
+        }
+      } catch {
+        // ignore
       }
       document.removeEventListener('click', initAudio);
     };
     document.addEventListener('click', initAudio);
 
-    // 首次拉取全部通知（不含 since，用于初始化角标）
+    // 首次拉取全部通知（用于初始化角标）
     const initFetch = async () => {
       try {
         const res = await fetch('/api/admin/notifications?limit=50');
@@ -110,21 +175,40 @@ export function AdminNotification() {
         (data.notifications || []).forEach((n: NotificationItem) => {
           if (!n.is_read) lastUnreadRef.current.add(n.id);
         });
+        const pending = await checkPendingWithdrawals();
+        syncWithdrawalLoop(pending);
       } catch {
         // ignore
       }
     };
     initFetch();
 
-    // 每10秒轮询
-    intervalRef.current = setInterval(checkNotifications, 10000);
+    // 每 10 秒拉取通知 + 检查待审核提现
+    intervalRef.current = setInterval(async () => {
+      await checkNotifications();
+      const pending = await checkPendingWithdrawals();
+      syncWithdrawalLoop(pending);
+    }, 10000);
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
+      if (withdrawalLoopRef.current) clearInterval(withdrawalLoopRef.current);
+      withdrawalLoopRef.current = null;
       document.removeEventListener('click', initAudio);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 声音开关变化时同步循环播报
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+    if (!soundEnabled && withdrawalLoopRef.current) {
+      clearInterval(withdrawalLoopRef.current);
+      withdrawalLoopRef.current = null;
+    } else if (soundEnabled) {
+      void checkPendingWithdrawals().then(p => syncWithdrawalLoop(p));
+    }
+  }, [soundEnabled, checkPendingWithdrawals, syncWithdrawalLoop]);
 
   // 标记已读
   const markRead = async (ids?: string[]) => {
@@ -142,20 +226,23 @@ export function AdminNotification() {
   };
 
   const typeLabel: Record<string, { text: string; color: string }> = {
+    grab: { text: '抢券', color: 'bg-red-500' },
     order: { text: '抢券', color: 'bg-red-500' },
-    redemption: { text: '回收', color: 'bg-amber-500' },
+    redemption: { text: '回兑', color: 'bg-amber-500' },
     withdrawal: { text: '提现', color: 'bg-blue-500' },
+    withdraw: { text: '提现', color: 'bg-blue-500' },
     verification: { text: '实名', color: 'bg-green-500' },
   };
 
   const typeHref: Record<string, string> = {
+    grab: '/admin/orders',
     order: '/admin/orders',
     redemption: '/admin/redemptions',
     withdrawal: '/admin/withdrawals',
+    withdraw: '/admin/withdrawals',
     verification: '/admin/verify',
   };
 
-  // 点击通知跳转到对应审核页
   const goToPage = (type: string) => {
     const href = typeHref[type];
     if (href) window.location.href = href;
@@ -163,12 +250,12 @@ export function AdminNotification() {
 
   return (
     <div className="fixed top-4 right-4 z-50 flex flex-col items-end gap-1">
-      {/* 操作区：铃铛 + 声音开关 */}
+      {/* 操作区：语音播报开关 + 通知铃铛 */}
       <div className="flex items-center gap-1.5">
         <button
           onClick={() => setSoundEnabled(!soundEnabled)}
           className="flex items-center gap-1.5 rounded-full bg-gray-800/90 px-3 py-1.5 text-xs text-white shadow-lg hover:bg-gray-700 transition-colors backdrop-blur"
-          title={soundEnabled ? '关闭声音提示' : '开启声音提示'}
+          title={soundEnabled ? '关闭语音播报' : '开启语音播报'}
         >
           {soundEnabled ? (
             <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
@@ -178,6 +265,12 @@ export function AdminNotification() {
             <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM12.293 7.293a1 1 0 011.414 0L15 8.586l1.293-1.293a1 1 0 111.414 1.414L16.414 10l1.293 1.293a1 1 0 01-1.414 1.414L15 11.414l-1.293 1.293a1 1 0 01-1.414-1.414L13.586 10l-1.293-1.293a1 1 0 010-1.414z" clipRule="evenodd"/>
             </svg>
+          )}
+          <span className="hidden sm:inline">{soundEnabled ? '语音播报开' : '语音播报关'}</span>
+          {pendingWithdrawals > 0 && soundEnabled && (
+            <span className="ml-0.5 rounded-full bg-red-500 px-1.5 py-px text-[10px] font-bold">
+              提现 {pendingWithdrawals}
+            </span>
           )}
         </button>
 
@@ -219,6 +312,12 @@ export function AdminNotification() {
               </button>
             </div>
           </div>
+
+          {pendingWithdrawals > 0 && soundEnabled && (
+            <div className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-[11px] text-amber-700">
+              有 {pendingWithdrawals} 笔提现待审核，正在循环播报提醒，处理完成后自动停止
+            </div>
+          )}
 
           <div className="overflow-y-auto flex-1">
             {notifications.length === 0 ? (
