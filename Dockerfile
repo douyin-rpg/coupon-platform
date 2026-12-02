@@ -14,7 +14,7 @@ WORKDIR /app
 FROM base AS deps
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 ENV NPM_CONFIG_REGISTRY=$NPM_REGISTRY
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml .npmrc ./
 RUN pnpm config set registry "$NPM_REGISTRY" \
   && pnpm install --frozen-lockfile
 
