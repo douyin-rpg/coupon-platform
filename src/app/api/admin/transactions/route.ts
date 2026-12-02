@@ -10,19 +10,22 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const page = parseInt(searchParams.get('page') || '1');
-  const pageSize = parseInt(searchParams.get('pageSize') || '20');
+  const pageSize = Math.min(parseInt(searchParams.get('pageSize') || '50'), 100);
   const type = searchParams.get('type') || '';
   const userId = searchParams.get('userId') || '';
   const transactionNo = searchParams.get('transactionNo') || '';
   const startDate = searchParams.get('startDate') || '';
   const endDate = searchParams.get('endDate') || '';
+  const sortParam = searchParams.get('sort') || 'created_at';
+  const sort = ['created_at', 'amount'].includes(sortParam) ? sortParam : 'created_at';
+  const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc';
 
   const supabase = getSupabaseClient();
 
   let query = supabase
     .from('transaction_logs')
     .select('*, users!inner(username, real_name)', { count: 'exact' })
-    .order('created_at', { ascending: false });
+    .order(sort, { ascending: order === 'asc' });
 
   if (type) {
     query = query.eq('type', type);
@@ -55,5 +58,7 @@ export async function GET(request: NextRequest) {
     total: count || 0,
     page,
     pageSize,
+    sort,
+    order,
   });
 }

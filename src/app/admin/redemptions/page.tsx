@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { usePagedList, type PagedSortOption } from '@/lib/use-paged-list';
+import AdminListPagination from '@/components/admin/list-pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -29,6 +31,16 @@ export default function AdminRedemptionsPage() {
   const [batchAction, setBatchAction] = useState<'approve' | 'reject'>('approve');
   const [batchLoading, setBatchLoading] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
+
+  const REDEMPTION_SORTS: PagedSortOption<RedemptionRequest>[] = [
+    { key: 'created_at', label: '最新申请', value: (r) => r.created_at },
+    { key: 'status', label: '按状态', value: (r) => r.status },
+  ];
+  const { paged, page, setPage, pageSize, total, sortKey, setSortKey, sortOptions } = usePagedList<RedemptionRequest>(requests, {
+    pageSize: 50,
+    sorts: REDEMPTION_SORTS,
+    defaultSort: 'created_at',
+  });
 
   const fetchRequests = useCallback(async () => {
     try {
@@ -153,11 +165,24 @@ export default function AdminRedemptionsPage() {
         </div>
       )}
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-[var(--ink-4)]">按时间倒序展示，每页 {pageSize} 条最新数据</p>
+        <label className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
+          排序：
+          <select value={sortKey} onChange={(e) => setSortKey(e.target.value)} className="dq-input h-8 w-auto py-0 text-xs">
+            {sortOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </select>
+        </label>
+      </div>
+      {total > 0 && (
+        <AdminListPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
+      )}
+
       <div className="space-y-3">
-        {requests.length === 0 ? (
+        {total === 0 ? (
           <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无回兑申请</div>
         ) : (
-          requests.map((r) => {
+          paged.map((r) => {
             const couponInfo = r.user_coupons as unknown as { payment_amount: string; coupons: { name: string; price: string } } | null;
             const userInfo = r.users as unknown as { username: string; real_name: string } | null;
             const st = statusMap[r.status] || { label: r.status, color: 'dq-badge-gray' };

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { usePagedList, type PagedSortOption } from '@/lib/use-paged-list';
+import AdminListPagination from '@/components/admin/list-pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -46,6 +48,19 @@ export default function AdminUsersPage() {
   const [redPacketOpen, setRedPacketOpen] = useState(false);
   const [redPacketAmount, setRedPacketAmount] = useState('');
   const [redPacketNote, setRedPacketNote] = useState('');
+
+  const USER_SORTS: PagedSortOption<User>[] = [
+    { key: 'created_at', label: '最新注册', value: (u) => u.created_at },
+    { key: 'balance_desc', label: '余额从高到低', value: (u) => Number(u.balance) || 0 },
+    { key: 'balance_asc', label: '余额从低到高', value: (u) => Number(u.balance) || 0, direction: 'asc' },
+    { key: 'last_login_at', label: '最近登录', value: (u) => u.last_login_at || '' },
+  ];
+
+  const { paged, page, setPage, pageSize, total, sortKey, setSortKey, sortOptions } = usePagedList<User>(users, {
+    pageSize: 50,
+    sorts: USER_SORTS,
+    defaultSort: 'created_at',
+  });
 
   const refreshUsers = useCallback(async () => {
     try {
@@ -166,8 +181,18 @@ export default function AdminUsersPage() {
           <p className="admin-page-sub">查看用户资料、资金与账号状态</p>
         </div>
         <div className="admin-page-actions">
-          <span className="dq-badge dq-badge-gray dq-badge-lg">共 {users.length} 位用户</span>
+          <span className="dq-badge dq-badge-gray dq-badge-lg">共 {total} 位用户</span>
         </div>
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-[var(--ink-4)]">按时间倒序展示，每页 {pageSize} 条最新数据</p>
+        <label className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
+          排序：
+          <select value={sortKey} onChange={(e) => setSortKey(e.target.value)} className="dq-input h-8 w-auto py-0 text-xs">
+            {sortOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </select>
+        </label>
       </div>
 
         {message && (
@@ -192,7 +217,7 @@ export default function AdminUsersPage() {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
+              {paged.map((u) => (
                 <tr key={u.id} className="transition-colors">
                   <td className="px-3 py-3 text-[13px] font-medium">{u.username}</td>
                   <td className="px-3 py-3 text-[13px] text-gray-600">{u.real_name}</td>
@@ -278,8 +303,11 @@ export default function AdminUsersPage() {
             </tbody>
           </table>
           </div>
-          {users.length === 0 && (
+          {total === 0 && (
             <div className="py-14 text-center text-[13px] text-[var(--ink-4)]">暂无注册用户</div>
+          )}
+          {total > 0 && (
+            <AdminListPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
           )}
         </div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import AdminListPagination from '@/components/admin/list-pagination';
 
 interface Transaction {
   id: string;
@@ -42,12 +43,13 @@ export default function AdminTransactionsPage() {
   const [transactionNo, setTransactionNo] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [sortKey, setSortKey] = useState('created_at');
 
-  const pageSize = 20;
+  const pageSize = 50;
 
   useEffect(() => {
     fetchTransactions();
-  }, [page, type, transactionNo, startDate, endDate]);
+  }, [page, type, transactionNo, startDate, endDate, sortKey]);
 
   const fetchTransactions = async () => {
     setLoading(true);
@@ -60,6 +62,10 @@ export default function AdminTransactionsPage() {
       if (transactionNo) params.set('transactionNo', transactionNo);
       if (startDate) params.set('startDate', startDate);
       if (endDate) params.set('endDate', endDate);
+      const sortField = sortKey.startsWith('amount') ? 'amount' : 'created_at';
+      const sortOrder = sortKey === 'amount_asc' ? 'asc' : 'desc';
+      params.set('sort', sortField);
+      params.set('order', sortOrder);
 
       const res = await fetch(`/api/admin/transactions?${params}`);
       if (res.status === 401) {
@@ -107,7 +113,7 @@ export default function AdminTransactionsPage() {
 
       {/* 筛选栏 */}
       <div className="dq-card mb-6 p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
           <div>
             <label className="mb-1 block text-xs text-[var(--ink-3)]">交易类型</label>
             <select
@@ -156,9 +162,21 @@ export default function AdminTransactionsPage() {
               className="w-full"
             />
           </div>
+          <div>
+            <label className="mb-1 block text-xs text-[var(--ink-3)]">排序</label>
+            <select
+              value={sortKey}
+              onChange={(e) => { setSortKey(e.target.value); setPage(1); }}
+              className="w-full"
+            >
+              <option value="created_at">最新优先</option>
+              <option value="amount_desc">金额从高到低</option>
+              <option value="amount_asc">金额从低到高</option>
+            </select>
+          </div>
           <div className="flex items-end">
             <button
-              onClick={() => { setType(''); setTransactionNo(''); setStartDate(''); setEndDate(''); setPage(1); }}
+              onClick={() => { setType(''); setTransactionNo(''); setStartDate(''); setEndDate(''); setSortKey('created_at'); setPage(1); }}
               className="dq-btn dq-btn-outline w-full"
             >
               重置筛选
@@ -174,19 +192,19 @@ export default function AdminTransactionsPage() {
           <p className="mt-1 text-[26px] font-semibold leading-none tabular-nums text-[var(--ink)]">{total}</p>
         </div>
         <div className="dq-card p-4">
-          <p className="text-xs text-[var(--ink-3)]">充值笔数</p>
+          <p className="text-xs text-[var(--ink-3)]">本页充值笔数</p>
           <p className="mt-1 text-[26px] font-semibold leading-none tabular-nums text-[var(--brand)]">
             {transactions.filter(t => t.type === 'recharge' || t.type === 'admin_deposit').length}
           </p>
         </div>
         <div className="dq-card p-4">
-          <p className="text-xs text-[var(--ink-3)]">抢券笔数</p>
+          <p className="text-xs text-[var(--ink-3)]">本页抢券笔数</p>
           <p className="mt-1 text-[26px] font-semibold leading-none tabular-nums text-[var(--price)]">
             {transactions.filter(t => t.type === 'grab').length}
           </p>
         </div>
         <div className="dq-card p-4">
-          <p className="text-xs text-[var(--ink-3)]">提现笔数</p>
+          <p className="text-xs text-[var(--ink-3)]">本页提现笔数</p>
           <p className="mt-1 text-[26px] font-semibold leading-none tabular-nums text-[var(--ink)]">
             {transactions.filter(t => t.type === 'withdraw' || t.type === 'withdrawal' || t.type === 'withdraw_success' || t.type === 'withdrawal_rejected').length}
           </p>
@@ -256,30 +274,7 @@ export default function AdminTransactionsPage() {
           </table>
         </div>
 
-        {/* 分页 */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-[var(--hairline)] px-4 py-3">
-            <p className="text-[13px] text-[var(--ink-3)]">
-              共 {total} 条，第 {page}/{totalPages} 页
-            </p>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="dq-btn dq-btn-sm dq-btn-outline"
-              >
-                上一页
-              </button>
-              <button
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="dq-btn dq-btn-sm dq-btn-outline"
-              >
-                下一页
-              </button>
-            </div>
-          </div>
-        )}
+        <AdminListPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
       </div>
     </div>
   );

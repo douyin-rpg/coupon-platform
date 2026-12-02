@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { usePagedList, type PagedSortOption } from '@/lib/use-paged-list';
+import AdminListPagination from '@/components/admin/list-pagination';
 
 interface Order {
   id: string;
@@ -57,6 +59,17 @@ export default function AdminOrdersPage() {
 
   const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter);
 
+  const ORDER_SORTS: PagedSortOption<Order>[] = [
+    { key: 'created_at', label: '最新下单', value: (o) => o.created_at },
+    { key: 'amount_desc', label: '金额从高到低', value: (o) => Number(o.payment_amount) || 0 },
+    { key: 'amount_asc', label: '金额从低到高', value: (o) => Number(o.payment_amount) || 0, direction: 'asc' },
+  ];
+  const { paged, page, setPage, pageSize, total, sortKey, setSortKey, sortOptions } = usePagedList<Order>(filtered, {
+    pageSize: 50,
+    sorts: ORDER_SORTS,
+    defaultSort: 'created_at',
+  });
+
   const formatTime = (iso: string | null) => {
     if (!iso) return '-';
     const d = new Date(iso);
@@ -110,12 +123,25 @@ export default function AdminOrdersPage() {
         ))}
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-[var(--ink-4)]">按时间倒序展示，每页 {pageSize} 条最新数据（当前筛选 {total} 条）</p>
+        <label className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
+          排序：
+          <select value={sortKey} onChange={(e) => setSortKey(e.target.value)} className="dq-input h-8 w-auto py-0 text-xs">
+            {sortOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </select>
+        </label>
+      </div>
+      {total > 0 && (
+        <AdminListPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
+      )}
+
       {/* Orders list */}
       <div className="space-y-2">
-        {filtered.length === 0 ? (
+        {total === 0 ? (
           <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无订单</div>
         ) : (
-          filtered.map((o) => {
+          paged.map((o) => {
             const couponInfo = o.coupons as unknown as { name: string; price: string; image_url: string | null } | null;
             const userInfo = o.users as unknown as { username: string; real_name: string } | null;
             const st = STATUS_MAP[o.status] || { label: o.status, color: 'dq-badge-gray' };

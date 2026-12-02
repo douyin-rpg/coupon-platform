@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { usePagedList, type PagedSortOption } from '@/lib/use-paged-list';
+import AdminListPagination from '@/components/admin/list-pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -42,6 +44,17 @@ export default function AdminWithdrawalsPage() {
   const [adminNote, setAdminNote] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const WITHDRAWAL_SORTS: PagedSortOption<Withdrawal>[] = [
+    { key: 'created_at', label: '最新申请', value: (w) => w.created_at },
+    { key: 'amount_desc', label: '金额从高到低', value: (w) => Number(w.amount) || 0 },
+    { key: 'amount_asc', label: '金额从低到高', value: (w) => Number(w.amount) || 0, direction: 'asc' },
+  ];
+  const { paged, page, setPage, pageSize, total, sortKey, setSortKey, sortOptions } = usePagedList<Withdrawal>(withdrawals, {
+    pageSize: 50,
+    sorts: WITHDRAWAL_SORTS,
+    defaultSort: 'created_at',
+  });
 
   const fetchWithdrawals = useCallback(async () => {
     try {
@@ -127,6 +140,16 @@ export default function AdminWithdrawalsPage() {
         </div>
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-[var(--ink-4)]">按时间倒序展示，每页 {pageSize} 条最新数据</p>
+        <label className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
+          排序：
+          <select value={sortKey} onChange={(e) => setSortKey(e.target.value)} className="dq-input h-8 w-auto py-0 text-xs">
+            {sortOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </select>
+        </label>
+      </div>
+
       {message && (
         <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
           {message.text}
@@ -149,7 +172,7 @@ export default function AdminWithdrawalsPage() {
               </tr>
             </thead>
             <tbody>
-              {withdrawals.map((w) => {
+              {paged.map((w) => {
                 const st = STATUS[w.status] || { label: w.status, badge: 'dq-badge-gray' };
                 const amount = toAmount(w);
                 const fee = toFee(w);
@@ -201,8 +224,11 @@ export default function AdminWithdrawalsPage() {
             </tbody>
           </table>
         </div>
-        {withdrawals.length === 0 && (
+        {total === 0 && (
           <div className="py-14 text-center text-[13px] text-[var(--ink-4)]">暂无提现申请</div>
+        )}
+        {total > 0 && (
+          <AdminListPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
         )}
       </div>
 
