@@ -21,7 +21,11 @@ docker compose up -d
 
 # 更新 Nginx 图片代理缓存（幂等；无 nginx 时跳过）
 if command -v nginx >/dev/null 2>&1; then
-  bash "$DEPLOY_DIR/add-image-cache.sh" >/dev/null 2>&1 || true
+  echo ""
+  echo "[deploy] 更新 Nginx 图片缓存代理..."
+  if ! bash "$DEPLOY_DIR/add-image-cache.sh"; then
+    echo "[警告] Nginx 图片缓存更新失败，请手动执行：sudo bash $DEPLOY_DIR/add-image-cache.sh"
+  fi
 fi
 log "清理旧镜像"
 docker image prune -f >/dev/null 2>&1 || true
