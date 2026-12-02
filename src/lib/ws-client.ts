@@ -23,6 +23,7 @@ export function createWsConnection({ path, onMessage, onOpen, onClose, onError }
 
   let ws: WebSocket;
   let closed = false;
+  let retryCount = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   let alive = false;
@@ -48,6 +49,7 @@ export function createWsConnection({ path, onMessage, onOpen, onClose, onError }
 
     ws.onopen = () => {
       alive = true;
+      retryCount = 0;
       cleanup();
       heartbeatTimer = setInterval(heartbeat, 10000); // 10s 心跳，更快感知断线
       onOpen?.();
@@ -70,7 +72,10 @@ export function createWsConnection({ path, onMessage, onOpen, onClose, onError }
       cleanup();
       onClose?.();
       if (!closed) {
-        reconnectTimer = setTimeout(connect, 1000); // 1s 快速重连，降低消息延迟
+        // 指数退避：1s → 2s → 4s … 最多 30s，避免无 WebSocket 环境下每秒重试
+        const delay = Math.min(30000, 1000 * 2 ** retryCount);
+        retryCount += 1;
+        reconnectTimer = setTimeout(connect, delay);
       }
     };
 

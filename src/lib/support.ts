@@ -437,3 +437,148 @@ export async function deleteQuickReply(id: string): Promise<boolean> {
   const { error } = await supabase.from('quick_replies').update({ is_active: false }).eq('id', id);
   return !error;
 }
+
+// ─── 未读数 / 增量消息 / 分页 ────────────────────
+export async function getUnreadTotal(userId: string): Promise<number> {
+  const supabase = getSupabaseAdminClient();
+  const { data } = await supabase
+    .from('chat_conversations')
+    .select('unread_user')
+    .eq('user_id', userId)
+    .eq('status', 'open');
+  return (data || []).reduce((sum, row: { unread_user: number | null }) => sum + (row.unread_user || 0), 0);
+}
+
+export async function listMessagesAfter(
+  conversationId: string,
+  afterIso: string,
+  limit = 100,
+): Promise<ChatMessage[]> {
+  const supabase = getSupabaseAdminClient();
+  const { data } = await supabase
+    .from('chat_messages')
+    .select('*')
+    .eq('conversation_id', conversationId)
+    .gt('created_at', afterIso)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+  return (data as ChatMessage[]) || [];
+}
+
+export async function listMessagesBefore(
+  conversationId: string,
+  beforeIso: string,
+  limit = 50,
+): Promise<ChatMessage[]> {
+  const supabase = getSupabaseAdminClient();
+  const { data } = await supabase
+    .from('chat_messages')
+    .select('*')
+    .eq('conversation_id', conversationId)
+    .lt('created_at', beforeIso)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  return ((data as ChatMessage[]) || []).reverse();
+}
+
+/** 关闭超过 24 小时无消息的 open 会话，避免列表无限增长 */
+export async function closeStaleConversations(userId?: string): Promise<void> {
+  const supabase = getSupabaseAdminClient();
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  let query = supabase
+    .from('chat_conversations')
+    .update({
+      status: 'closed',
+      closed_by: 'system',
+      closed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('status', 'open')
+    .lt('updated_at', cutoff);
+  if (userId) query = query.eq('user_id', userId);
+  await query;
+}
+
+// ─── 关键词自动回复（常见问题） ────────────────────
+const AUTO_REPLIES: { test: RegExp; reply: string }[] = [
+  {
+    test: /抢券|抢不到|抢购失败|没抢到|库存/,
+    reply:
+      '抢券失败常见原因：①未到本券场次时间 ②余额不足以支付 ③库存已抢完 ④未完成实名认证。\n请在券详情页核对场次与余额；如果确认都没问题，把券名发给我，我帮您查。',
+  },
+  {
+    test: /回兑|回收|退款|返款|回兑进度/,
+    reply:
+      '回兑提交后会进入人工审核，审核通过返还支付金额并额外奖励 5%，一般 1 个工作日内处理，可在【个人中心-快捷回兑】查看进度。\n如果超过 1 个工作日仍未处理，请把券名和申请时间发我。',
+  },
+  {
+    test: /提现|到账|手续费|打款/,
+    reply:
+      '提现申请提交后进入审核，审核通过后 1-3 个工作日到账；平台收取 1% 手续费，可在【个人中心-提现记录】查看进度。\n如需加急，请提供提现申请时间。',
+  },
+  {
+    test: /绑卡|银行卡|收款账户|卡号/,
+    reply:
+      '在【个人中心-设置-收款账户】输入卡号会自动识别银行，填写持卡人姓名和 6 位支付密码即可绑定。\n如需更换已绑定的银行卡，请联系在线客服处理。',
+  },
+  {
+    test: /实名|认证|身份证/,
+    reply:
+      '在【个人中心-设置-实名认证】上传身份证正反面并填写真实姓名即可提交，审核一般 1 个工作日内完成。\n认证通过后才能抢券和绑定收款账户。',
+  },
+];
+
+/** 命中常见问题关键词时自动回复一次（同一会话同一回复不重复） */
+export async function maybeAutoReply(
+  conversationId: string,
+  userContent: string,
+): Promise<ChatMessage | null> {
+  const hit = AUTO_REPLIES.find((item) => item.test.test(userContent));
+  if (!hit) return null;
+  const supabase = getSupabaseAdminClient();
+  const { data: exists } = await supabase
+    .from('chat_messages')
+    .select('id')
+    .eq('conversation_id', conversationId)
+    .eq('sender', 'admin')
+    .eq('content', hit.reply)
+    .limit(1)
+    .maybeSingle();
+  if (exists) return null;
+
+  const conversation = await getConversationById(conversationId);
+  if (!conversation) return null;
+  const message = await insertMessage(conversationId, 'admin', hit.reply, 'text');
+  if (!message) return null;
+  await touchConversation(conversation, message);
+  return message;
+}
+
+// ─── 消息限流 / 内容安全检查 ─────────────────────
+const RATE_BUCKETS = new Map<string, number[]>();
+
+/** 简单内存限流（同一 key 在 windowMs 内最多 max 条）；多实例部署时各自计数，足够防刷屏 */
+export function checkRateLimit(key: string, max = 12, windowMs = 60_000): boolean {
+  const now = Date.now();
+  const bucket = (RATE_BUCKETS.get(key) || []).filter((t) => now - t < windowMs);
+  if (bucket.length >= max) {
+    RATE_BUCKETS.set(key, bucket);
+    return false;
+  }
+  bucket.push(now);
+  RATE_BUCKETS.set(key, bucket);
+  return true;
+}
+
+const BLOCKED_WORDS = ['代刷', '套现', '洗钱', '赌博', '色情', '发票代开', '博彩'];
+
+export function containsBlockedWords(content: string): boolean {
+  return BLOCKED_WORDS.some((word) => content.includes(word));
+}
+
+/** 校验图片地址：允许上传后的 https 地址或历史 dataURL（限制体积） */
+export function isValidImageUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || !value) return false;
+  if (value.startsWith('data:image/')) return value.length <= 2 * 1024 * 1024;
+  return /^https?:\/\//i.test(value) && value.length <= 2048;
+}

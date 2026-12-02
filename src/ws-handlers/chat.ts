@@ -10,7 +10,10 @@ import {
   closeConversation,
   reopenConversation,
   listMessages,
+  listMessagesAfter,
   getSupportSettings,
+  maybeAutoReply,
+  checkRateLimit,
   updateSupportSettings,
   type ChatConversation,
   type ChatMessage,
@@ -79,7 +82,7 @@ function removeUserSocket(userId: string, ws: WebSocket) {
   if (sockets.size === 0) userSockets.delete(userId);
 }
 
-async function sendToUser(ws: WebSocket, userId: string, content: string, msgType: 'text' | 'image' = 'text', imageUrl?: string) {
+async function sendToUser(ws: WebSocket, userId: string, content: string, msgType: 'text' | 'image' = 'text', imageUrl?: string, clientMsgId?: string) {
   const conversation = await getOrCreateConversation(userId, {
     ip: (ws as WebSocket & { __ip?: string }).__ip,
     ua: (ws as WebSocket & { __ua?: string }).__ua,
@@ -104,11 +107,12 @@ async function sendToUser(ws: WebSocket, userId: string, content: string, msgTyp
   });
   send(ws, {
     type: 'chat:message',
-    payload: { conversation: updated || conversation, message },
+    payload: { conversation: updated || conversation, message, clientMsgId },
   });
+  return { conversation: updated || conversation, message };
 }
 
-async function sendToAdmin(ws: WebSocket, conversationId: string, content: string, msgType: 'text' | 'image' = 'text', imageUrl?: string) {
+async function sendToAdmin(ws: WebSocket, conversationId: string, content: string, msgType: 'text' | 'image' = 'text', imageUrl?: string, clientMsgId?: string) {
   const conversation = await getConversationById(conversationId);
   if (!conversation) return;
   if (conversation.status === 'closed') {
@@ -132,6 +136,10 @@ async function sendToAdmin(ws: WebSocket, conversationId: string, content: strin
     pushToAdmin({
       type: 'chat:message',
       payload: { conversation: updated, message },
+    });
+    send(ws, {
+      type: 'chat:message',
+      payload: { conversation: updated, message, clientMsgId },
     });
   }
 }
@@ -165,11 +173,12 @@ export function setupChatHandler(wss: WebSocketServer) {
             content?: string;
             msgType?: 'text' | 'image';
             imageUrl?: string;
+            clientMsgId?: string;
           };
           const content = (p.content || '').trim();
           const conversationId = p.conversationId;
           if (!content || !conversationId) return;
-          await sendToAdmin(ws, conversationId, content, p.msgType || 'text', p.imageUrl);
+          await sendToAdmin(ws, conversationId, content, p.msgType || 'text', p.imageUrl, p.clientMsgId);
         }
         if (msg.type === 'chat:close') {
           const p = (msg.payload || {}) as { conversationId?: string };
@@ -203,6 +212,13 @@ export function setupChatHandler(wss: WebSocketServer) {
             type: 'chat:read',
             payload: { conversationId: p.conversationId, role: 'admin' },
           });
+          const readConversation = await getConversationById(p.conversationId);
+          if (readConversation) {
+            pushToUser(readConversation.user_id, {
+              type: 'chat:read',
+              payload: { conversationId: p.conversationId, role: 'admin' },
+            });
+          }
         }
       });
 
@@ -249,10 +265,35 @@ export function setupChatHandler(wss: WebSocketServer) {
           content?: string;
           msgType?: 'text' | 'image';
           imageUrl?: string;
+          clientMsgId?: string;
         };
         const content = (p.content || '').trim();
         if (!content) return;
-        await sendToUser(ws, userId, content, p.msgType || 'text', p.imageUrl);
+        if (!checkRateLimit(`support:${userId}`, 12, 60_000)) {
+          send(ws, { type: 'chat:error', payload: { message: '发送太频繁，请稍后再试' } });
+          return;
+        }
+        const sent = await sendToUser(ws, userId, content, p.msgType || 'text', p.imageUrl, p.clientMsgId);
+        if (sent) {
+          try {
+            const autoReply = await maybeAutoReply(sent.conversation.id, content);
+            if (autoReply) {
+              const latest = await getConversationById(sent.conversation.id);
+              const messages = await listMessagesAfter(sent.conversation.id, autoReply.created_at);
+              pushToUser(userId, {
+                type: 'chat:message',
+                payload: { conversation: latest || sent.conversation, message: autoReply },
+              });
+              pushToAdmin({
+                type: 'chat:message',
+                payload: { conversation: latest || sent.conversation, message: autoReply },
+              });
+              void messages;
+            }
+          } catch {
+            // 自动回复失败不影响正常消息
+          }
+        }
       }
       if (msg.type === 'chat:read') {
         const p = (msg.payload || {}) as { conversationId?: string };

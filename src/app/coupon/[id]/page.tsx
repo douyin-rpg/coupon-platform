@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, use, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
-import { getBeijingMinutes } from "@/lib/utils";
-import { ArrowLeftIcon, CheckCircleIcon, ChevronRightIcon, ClockIcon, CouponIcon, CreditCardIcon, InfoIcon, LockIcon, ShieldIcon, ShoppingCartIcon, XIcon } from '@/components/icons';
+import { getBeijingMinutes, getBeijingTime } from "@/lib/utils";
+import { ArrowLeftIcon, CheckCircleIcon, ClockIcon, CouponIcon, CreditCardIcon, InfoIcon, LockIcon, ShieldIcon, ShoppingCartIcon, XIcon } from '@/components/icons';
 import BottomNav from "@/components/bottom-nav";
+import GrabNotification from "@/components/grab-notification";
 import Footer from "@/components/footer";
 
 interface Session {
@@ -28,12 +29,34 @@ interface Coupon {
   is_active: boolean;
 }
 
+type SessionState = 'active' | 'upcoming' | 'ended';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** 场次状态：与抢券 API 保持一致（左闭右开） */
+function getSessionState(session: Session | undefined, minutes: number): SessionState {
+  if (!session || !session.is_active) return 'ended';
+  const [sh, sm] = session.start_time.split(':').map(Number);
+  const [eh, em] = session.end_time.split(':').map(Number);
+  const start = sh * 60 + sm;
+  const end = eh * 60 + em;
+  if (minutes >= start && minutes < end) return 'active';
+  if (minutes < start) return 'upcoming';
+  return 'ended';
+}
+
+function formatPrice(price: number) {
+  return price.toLocaleString('zh-CN');
+}
+
 export default function CouponDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { user, refreshUser } = useAuth();
   const [coupon, setCoupon] = useState<Coupon | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentPassword, setPaymentPassword] = useState("");
   const [grabbing, setGrabbing] = useState(false);
@@ -41,91 +64,108 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
   const [grabSuccess, setGrabSuccess] = useState(false);
   const [cartAdding, setCartAdding] = useState(false);
   const [cartAdded, setCartAdded] = useState(false);
+  const [quantity, setQuantity] = useState(1);
 
-  useEffect(() => {
-    const loadData = async () => {
-      const [couponRes, sessionRes] = await Promise.all([
-        fetch(`/api/coupons?id=${id}`),
-        fetch(`/api/sessions`),
-      ]);
-      if (couponRes.ok) {
-        const data = await couponRes.json();
-        if (data.coupons && data.coupons.length > 0) setCoupon(data.coupons[0]);
-      }
-      if (sessionRes.ok) {
-        const data = await sessionRes.json();
-        setSessions(data.sessions || []);
-      }
-    };
-    loadData();
+  const loadCoupon = useCallback(async () => {
+    const [couponRes, sessionRes] = await Promise.all([
+      fetch(`/api/coupons?id=${id}`),
+      fetch('/api/sessions'),
+    ]);
+    if (couponRes.ok) {
+      const data = await couponRes.json();
+      if (data.coupons && data.coupons.length > 0) setCoupon(data.coupons[0]);
+    }
+    if (sessionRes.ok) {
+      const data = await sessionRes.json();
+      setSessions(data.sessions || []);
+    }
+    setLoading(false);
   }, [id]);
 
-  const getActiveSession = (): Session | null => {
-    const currentMinutes = getBeijingMinutes();
-    for (const s of sessions) {
-      if (!s.is_active) continue;
-      const [sh, sm] = s.start_time.split(":").map(Number);
-      const [eh, em] = s.end_time.split(":").map(Number);
-      if (currentMinutes >= sh * 60 + sm && currentMinutes <= eh * 60 + em) {
-        return s;
-      }
-    }
-    return null;
+  useEffect(() => { loadCoupon(); }, [loadCoupon]);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const minutes = getBeijingMinutes(new Date(now));
+  const couponSession = sessions.find((s) => s.id === coupon?.session_id);
+  const sessionState = getSessionState(couponSession, minutes);
+  const activeSession = sessions.find((s) => getSessionState(s, minutes) === 'active');
+  const nextSession = sessions.find((s) => getSessionState(s, minutes) === 'upcoming');
+
+  /** 场次倒计时（到本券场次开始/结束） */
+  const sessionCountdown = (() => {
+    if (!couponSession) return null;
+    const [sh, sm] = couponSession.start_time.split(':').map(Number);
+    const [eh, em] = couponSession.end_time.split(':').map(Number);
+    const start = sh * 60 + sm;
+    const end = eh * 60 + em;
+    const target = sessionState === 'active' ? end : sessionState === 'upcoming' ? start : null;
+    if (target === null) return null;
+    const bt = getBeijingTime(new Date(now));
+    const nowSeconds = bt.hours * 3600 + bt.minutes * 60 + bt.seconds;
+    const diff = Math.max(0, target * 60 - nowSeconds);
+    const h = Math.floor(diff / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+    const s = diff % 60;
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  })();
+
+  const soldOut = (coupon?.remaining_quantity ?? 0) <= 0;
+  const balanceNotEnough = !!user && !!coupon && user.balance < coupon.price;
+  const verified = user?.verifyStatus === 'verified';
+  const canGrab = !!user && verified && !soldOut && coupon?.is_active !== false && sessionState === 'active' && !balanceNotEnough;
+  const affordableCount = coupon && coupon.price > 0 ? Math.floor((user?.balance ?? 0) / coupon.price) : 1;
+  const maxQuantity = Math.max(1, Math.min(20, coupon?.remaining_quantity ?? 1, affordableCount || 1));
+
+  const openPaymentModal = () => {
+    if (!user) { router.push('/login'); return; }
+    if (!verified) { router.push('/profile/settings/verify'); return; }
+    if (balanceNotEnough) { setMsg('余额不足，请联系客服充值后再抢券'); return; }
+    setMsg('');
+    setPaymentPassword('');
+    setQuantity(1);
+    setShowPaymentModal(true);
   };
 
-  const getNextSession = (): Session | null => {
-    const currentMinutes = getBeijingMinutes();
-    let next: Session | null = null;
-    let minDiff = Infinity;
-    for (const s of sessions) {
-      if (!s.is_active) continue;
-      const [sh, sm] = s.start_time.split(":").map(Number);
-      const startMinutes = sh * 60 + sm;
-      if (startMinutes > currentMinutes && startMinutes - currentMinutes < minDiff) {
-        minDiff = startMinutes - currentMinutes;
-        next = s;
-      }
-    }
-    return next;
-  };
-
-  const activeSession = getActiveSession();
-  const nextSession = getNextSession();
-  const canGrab = user?.verifyStatus === "verified" && !!activeSession && (coupon?.remaining_quantity ?? 0) > 0;
-
-  const handleGrab = async () => {
-    if (!user) { router.push("/login"); return; }
-    if (!paymentPassword) { setMsg("请输入支付密码"); return; }
+  const handleGrab = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!paymentPassword) { setMsg('请输入支付密码'); return; }
+    if (paymentPassword.length < 6) { setMsg('支付密码为 6 位'); return; }
     setGrabbing(true);
+    setMsg('');
     try {
-      const res = await fetch("/api/coupons/grab", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ couponId: id, paymentPassword }),
+      const res = await fetch('/api/coupons/grab', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ couponId: id, paymentPassword, quantity }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setGrabSuccess(true);
-        setMsg("抢券成功！");
-        refreshUser();
+        setMsg('');
+        setShowPaymentModal(false);
+        setPaymentPassword('');
+        setQuantity(1);
+        await Promise.all([refreshUser(), loadCoupon()]);
       } else {
-        setMsg(data.error || "抢券失败");
+        setMsg(data.error || '抢券失败');
       }
     } catch {
-      setMsg("网络错误");
+      setMsg('网络错误，请重试');
+    } finally {
+      setGrabbing(false);
     }
-    setGrabbing(false);
-    setShowPaymentModal(false);
-    setPaymentPassword("");
   };
 
   const handleAddToCart = async () => {
-    if (!user) { router.push("/login"); return; }
+    if (!user) { router.push('/login'); return; }
     setCartAdding(true);
     try {
-      const res = await fetch("/api/user/cart", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/user/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ couponId: id, quantity: 1 }),
       });
       const data = await res.json();
@@ -133,172 +173,199 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
         setCartAdded(true);
         setTimeout(() => setCartAdded(false), 2000);
       } else {
-        setMsg(data.error || "加入购物车失败");
+        setMsg(data.error || '加入购物车失败');
       }
     } catch {
-      setMsg("网络错误");
+      setMsg('网络错误');
+    } finally {
+      setCartAdding(false);
     }
-    setCartAdding(false);
   };
 
-  if (!coupon) return <div className="min-h-screen flex items-center justify-center text-gray-400">加载中...</div>;
+  if (loading) {
+    return <div className="flex min-h-screen items-center justify-center bg-[var(--surface-2)] text-[13px] text-[var(--ink-4)]">加载中...</div>;
+  }
+  if (!coupon) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--surface-2)]">
+        <CouponIcon className="h-14 w-14 text-[var(--ink-4)]/40" />
+        <p className="text-[13px] text-[var(--ink-4)]">优惠券不存在或已下架</p>
+        <button onClick={() => router.push('/')} className="dq-btn dq-btn-outline">返回首页</button>
+      </div>
+    );
+  }
 
-
-  const formatPrice = (price: number) => price.toLocaleString('zh-CN');
+  const stateBadge = soldOut
+    ? { text: '已售罄', cls: 'dq-badge dq-badge-gray' }
+    : coupon.is_active === false
+      ? { text: '已下架', cls: 'dq-badge dq-badge-gray' }
+      : sessionState === 'active'
+        ? { text: '抢购中', cls: 'dq-badge dq-badge-red' }
+        : sessionState === 'upcoming'
+          ? { text: '即将开始', cls: 'dq-badge dq-badge-brand' }
+          : { text: '已结束', cls: 'dq-badge dq-badge-gray' };
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] pb-40 md:pb-0">
-      {/* Top nav */}
-      <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-md shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
-          <button onClick={() => router.back()} className="text-gray-600 hover:text-gray-800 transition-colors">
-            <ArrowLeftIcon className="w-5 h-5" />
+    <div className="min-h-screen bg-[var(--surface-2)] pb-40 md:pb-10">
+      {/* 顶部导航 */}
+      <div className="sticky top-0 z-40 border-b border-[var(--hairline)] bg-white/95 backdrop-blur-md">
+        <div className="dq-container flex h-[56px] items-center gap-3">
+          <button onClick={() => router.back()} className="text-[var(--ink-3)] transition-colors hover:text-[var(--ink)]">
+            <ArrowLeftIcon className="h-5 w-5" />
           </button>
-          <span className="font-bold text-[#1A1A1A]">商品详情</span>
+          <span className="text-[15px] font-semibold text-[var(--ink)]">优惠券详情</span>
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 py-4 md:py-6">
-        {/* Desktop: Two column layout */}
-        <div className="md:flex md:gap-8">
-          {/* Left: Product image */}
+      <div className="dq-container py-4 md:py-6">
+        <div className="md:flex md:gap-6">
+          {/* 券图 */}
           <div className="md:w-1/2 md:flex-shrink-0">
-            <div className="bg-white rounded-2xl overflow-hidden shadow-sm">
-              <div className="aspect-square bg-gray-100 relative overflow-hidden">
+            <div className="dq-card overflow-hidden">
+              <div className="relative aspect-square overflow-hidden bg-[var(--surface-3)]">
                 {coupon.image_url ? (
-                  <img src={coupon.image_url} alt={coupon.name} className="w-full h-full object-cover" />
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={coupon.image_url} alt={coupon.name} className="h-full w-full object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1890FF]/10 to-[#00D4FF]/10">
-                    <div className="text-center">
-                      <CouponIcon className="w-20 h-20 mx-auto mb-3" />
-                      <div className="text-gray-400 text-sm">优惠券</div>
-                    </div>
+                  <div className="flex h-full w-full items-center justify-center bg-[var(--brand-soft)]">
+                    <CouponIcon className="h-20 w-20 text-[var(--brand)]/30" />
                   </div>
                 )}
-                <div className="absolute top-3 right-3 bg-[#FE2C55]/90 text-white text-[10px] px-2.5 py-1 rounded-full font-medium backdrop-blur-sm">
-                    已抢999+
-                  </div>
+                <span className={`absolute right-3 top-3 ${stateBadge.cls}`}>{stateBadge.text}</span>
+                <span className="absolute bottom-3 left-3 rounded-full bg-[var(--price)]/90 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">已抢 999+</span>
               </div>
             </div>
           </div>
 
-          {/* Right: Product info */}
-          <div className="md:w-1/2 mt-4 md:mt-0 space-y-3">
-            {/* Price strip */}
-            <div className="bg-gradient-to-r from-[#1890FF] to-[#00D4FF] p-5 md:p-6 text-white rounded-2xl relative overflow-hidden shadow-sm">
-              <div className="absolute right-0 top-0 w-24 h-24 rounded-full bg-white/10 -mr-8 -mt-8" />
-              <div className="absolute right-8 bottom-0 w-16 h-16 rounded-full bg-white/5 -mb-4" />
-              <div className="relative z-10">
-                <div className="flex items-end gap-2">
-                  <span className="text-sm opacity-80">面值</span>
-                  <span className="text-3xl md:text-4xl font-bold tabular-nums">¥{formatPrice(coupon.price)}</span>
+          {/* 右侧信息 */}
+          <div className="mt-4 space-y-3 md:mt-0 md:w-1/2">
+            {/* 名称 + 价格 */}
+            <div className="dq-card p-4 md:p-5">
+              <h1 className="text-lg font-semibold text-[var(--ink)] md:text-xl">{coupon.name}</h1>
+              {coupon.description && <p className="mt-1.5 text-[13px] text-[var(--ink-3)]">{coupon.description}</p>}
+              <div className="mt-4 flex items-end justify-between border-t border-[var(--hairline)] pt-4">
+                <div>
+                  <div className="text-xs text-[var(--ink-4)]">面值</div>
+                  <div className="dq-price text-3xl leading-none">¥{formatPrice(coupon.price)}</div>
                 </div>
-                <p className="text-sm mt-1.5 opacity-80">需支付 ¥{formatPrice(coupon.price)}</p>
+                <div className="text-right">
+                  <div className="text-xs text-[var(--ink-4)]">需支付</div>
+                  <div className="text-lg font-semibold tabular-nums text-[var(--ink)]">¥{formatPrice(coupon.price)}</div>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center gap-3 text-xs text-[var(--ink-4)]">
+                <span className="font-medium text-[var(--price)]">库存 99+</span>
+                <span className="h-3 w-px bg-[var(--hairline)]" />
+                <span>已抢 999+</span>
+                <span className="h-3 w-px bg-[var(--hairline)]" />
+                <span>余额充足可抢多张</span>
               </div>
             </div>
 
-            {/* Product name */}
-            <div className="bg-white p-4 md:p-5 rounded-2xl shadow-sm">
-              <h1 className="text-lg md:text-xl font-bold text-[#1A1A1A]">{coupon.name}</h1>
-              {coupon.description && <p className="text-sm text-gray-500 mt-2">{coupon.description}</p>}
-            </div>
-
-            {/* Session info */}
-            <div className="bg-white p-4 md:p-5 rounded-2xl shadow-sm">
-              <div className="text-sm text-gray-500 mb-3 flex items-center gap-1.5">
-                <InfoIcon className="w-4 h-4 text-[#1890FF]" />
-                抢购场次
+            {/* 本券场次 */}
+            <div className="dq-card p-4 md:p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="dq-card-title flex items-center gap-1.5">
+                  <ClockIcon className="h-4 w-4 text-[var(--brand)]" />
+                  抢购场次
+                </span>
+                {sessionCountdown && (sessionState === 'active' || sessionState === 'upcoming') && (
+                  <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--brand)]">
+                    {sessionState === 'active' ? '距结束 ' : '距开始 '}{sessionCountdown}
+                  </span>
+                )}
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {sessions.map((s) => {
-                  const currentMinutes = getBeijingMinutes();
-                  const [sh, sm] = s.start_time.split(":").map(Number);
-                  const [eh, em] = s.end_time.split(":").map(Number);
-                  const isActive = currentMinutes >= sh * 60 + sm && currentMinutes <= eh * 60 + em && s.is_active;
-                  const isUpcoming = currentMinutes < sh * 60 + sm && s.is_active;
-
+                  const state = getSessionState(s, minutes);
+                  const isCouponSession = s.id === coupon.session_id;
                   return (
-                    <div key={s.id} className={`flex items-center justify-between p-3 rounded-xl transition-all ${isActive ? 'bg-blue-50 border-2 border-[#1890FF]/30 shadow-sm' : isUpcoming ? 'bg-amber-50/80 border border-amber-200/50' : 'bg-gray-50/50'}`}>
-                      <div className="flex items-center gap-2.5">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${isActive ? 'bg-[#1890FF] text-white' : 'bg-gray-200 text-gray-400'}`}>
-                          <ClockIcon className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <span className={`text-sm font-medium ${isActive ? 'text-[#1890FF]' : 'text-gray-700'}`}>{s.name}</span>
-                          <span className="text-xs text-gray-400 ml-2">{s.start_time}-{s.end_time}</span>
-                        </div>
+                    <div
+                      key={s.id}
+                      className={`flex items-center justify-between rounded-lg px-3 py-2.5 ${
+                        isCouponSession ? 'border border-[var(--brand)]/25 bg-[var(--brand-soft)]' : 'bg-[var(--surface-3)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className={`h-1.5 w-1.5 rounded-full ${state === 'active' ? 'bg-[var(--brand-2)]' : state === 'upcoming' ? 'bg-[#FFB020]' : 'bg-[#C9CFD8]'}`} />
+                        <span className={`text-[13px] font-medium ${state === 'active' ? 'text-[var(--brand)]' : 'text-[var(--ink)]'}`}>{s.name}</span>
+                        <span className="text-xs text-[var(--ink-4)]">{s.start_time}-{s.end_time}</span>
+                        {isCouponSession && <span className="dq-badge dq-badge-brand">本券场次</span>}
                       </div>
-                      {isActive && (
-                        <span className="text-xs bg-[#FE2C55] text-white px-2.5 py-1 rounded-full animate-pulse font-medium">抢购中</span>
-                      )}
-                      {isUpcoming && (
-                        <span className="text-xs bg-amber-100 text-amber-600 px-2.5 py-1 rounded-full font-medium">即将开始</span>
-                      )}
-                      {!isActive && !isUpcoming && (
-                        <span className="text-xs bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full">已结束</span>
-                      )}
+                      <span className={`text-xs ${state === 'active' ? 'font-medium text-[var(--brand)]' : 'text-[var(--ink-4)]'}`}>
+                        {state === 'active' ? '抢购中' : state === 'upcoming' ? '即将开始' : '已结束'}
+                      </span>
                     </div>
                   );
                 })}
+                {sessions.length === 0 && <p className="text-xs text-[var(--ink-4)]">暂未配置抢购场次</p>}
               </div>
             </div>
 
-            {/* Success message */}
+            {/* 抢购须知 */}
+            <div className="dq-card p-4 md:p-5">
+              <div className="mb-2.5 flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+                <ShieldIcon className="h-4 w-4 text-[var(--brand)]" />
+                抢购须知
+              </div>
+              <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ink-3)]">
+                <li className="flex gap-2"><span className="text-[var(--brand)]">·</span>需完成实名认证并设置支付密码后才能参与抢购</li>
+                <li className="flex gap-2"><span className="text-[var(--brand)]">·</span>使用账户余额支付，抢购成功后可在「我的订单」查看</li>
+                <li className="flex gap-2"><span className="text-[var(--brand)]">·</span>同一账号可抢多张，余额充足即可重复抢购，先到先得</li>
+                <li className="flex gap-2"><span className="text-[var(--brand)]">·</span>如需回兑，请在「快捷回兑」中提交，审核通过后返还</li>
+              </ul>
+            </div>
+
+            {/* 成功 */}
             {grabSuccess && (
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 text-center">
-                <CheckCircleIcon className="w-12 h-12 mx-auto mb-2 text-green-500" />
-                <p className="text-green-700 font-bold text-lg">抢券成功！</p>
-                <p className="text-green-600 text-sm mt-1">请前往订单查看详情</p>
-                <button onClick={() => router.push('/profile/order')}
-                  className="mt-3 px-6 py-2 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700 transition-colors">
-                  查看订单
-                </button>
+              <div className="dq-card border-[#22CEE0]/40 bg-[#F2FAFA] p-5 text-center">
+                <CheckCircleIcon className="mx-auto mb-2 h-11 w-11 text-[#22CEE0]" />
+                <p className="text-base font-semibold text-[var(--ink)]">抢券成功！</p>
+                <p className="mt-1 text-[13px] text-[var(--ink-3)]">已支付 ¥{formatPrice(coupon.price * quantity)}，共 {quantity} 张，请前往订单查看</p>
+                <div className="mt-3 flex justify-center gap-2">
+                  <button onClick={() => router.push('/profile/order')} className="dq-btn dq-btn-primary">查看订单</button>
+                  <button onClick={() => router.push('/')} className="dq-btn dq-btn-outline">继续逛逛</button>
+                </div>
               </div>
             )}
 
-            {/* Error/info message */}
+            {/* 提示 */}
             {msg && !grabSuccess && (
-              <div className="p-3 rounded-xl bg-white border text-sm text-center shadow-sm">
-                <span className={msg.includes("成功") ? "text-green-600" : "text-[#FE2C55]"}>{msg}</span>
-              </div>
+              <div className="rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2.5 text-center text-[13px] text-[var(--price)]">{msg}</div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Bottom action bar - mobile fixed above BottomNav, desktop inline */}
-      <div className="fixed bottom-14 left-0 right-0 md:relative md:bottom-auto bg-white border-t border-gray-100 z-40 p-4 md:mt-4 md:rounded-2xl md:shadow-sm md:border md:border-gray-100">
-        <div className="max-w-6xl mx-auto flex items-center gap-3">
+      {/* 底部操作栏 */}
+      <div className="fixed bottom-14 left-0 right-0 z-40 border-t border-[var(--hairline)] bg-white p-3 md:relative md:bottom-auto md:mt-4 md:rounded-xl md:border md:p-4">
+        <div className="dq-container flex items-center gap-3">
           <div className="flex-1">
-            <span className="text-xs text-gray-400">需支付</span>
-            <div className="text-xl font-bold text-[#1890FF] tabular-nums">¥{formatPrice(coupon.price)}</div>
+            <span className="text-[11px] text-[var(--ink-4)]">需支付</span>
+            <div className="text-xl font-bold tabular-nums text-[var(--price)]">¥{formatPrice(coupon.price)}</div>
+            {user && (
+              <div className="text-[11px] text-[var(--ink-4)]">
+                余额 ¥{formatPrice(user.balance)}
+                {balanceNotEnough && <span className="ml-1 text-[var(--price)]">（不足）</span>}
+              </div>
+            )}
           </div>
+
           {!user ? (
-            <button onClick={() => router.push("/login")}
-              className="px-8 py-3 bg-gradient-to-r from-[#1890FF] to-[#00D4FF] text-white font-bold rounded-xl active:scale-[0.97] transition-all shadow-lg shadow-blue-200/50">
-              登录抢购
-            </button>
-          ) : user.verifyStatus !== "verified" ? (
-            <button onClick={() => router.push("/profile/settings/verify")}
-              className="px-8 py-3 border-2 border-[#1890FF] text-[#1890FF] font-bold rounded-xl active:scale-[0.97] transition-all">
-              去认证
-            </button>
+            <button onClick={() => router.push('/login')} className="dq-btn dq-btn-primary dq-btn-lg">登录抢购</button>
+          ) : !verified ? (
+            <button onClick={() => router.push('/profile/settings/verify')} className="dq-btn dq-btn-outline dq-btn-lg">去实名认证</button>
           ) : grabSuccess ? (
-            <button onClick={() => router.push('/profile/order')}
-              className="px-8 py-3 bg-green-600 text-white font-bold rounded-xl active:scale-[0.97] transition-all">
-              查看订单
-            </button>
-          ) : coupon.remaining_quantity <= 0 ? (
-            <button disabled className="px-8 py-3 bg-gray-300 text-white font-bold rounded-xl cursor-not-allowed">
-              已抢光
-            </button>
-          ) : !activeSession ? (
+            <button onClick={() => router.push('/profile/order')} className="dq-btn dq-btn-primary dq-btn-lg">查看订单</button>
+          ) : soldOut ? (
+            <button disabled className="dq-btn dq-btn-lg bg-[var(--ink-4)] text-white">已抢光</button>
+          ) : sessionState !== 'active' ? (
             <div className="text-right">
-              <button disabled className="px-8 py-3 bg-gray-300 text-white font-bold rounded-xl cursor-not-allowed">
-                非抢购时间
+              <button disabled className="dq-btn dq-btn-lg bg-[var(--brand)]/40 text-white">
+                {sessionState === 'upcoming' ? '未到抢购时间' : '本场已结束'}
               </button>
               {nextSession && (
-                <div className="text-xs text-gray-400 mt-1">{nextSession.name} {nextSession.start_time}开始</div>
+                <div className="mt-1 text-[11px] text-[var(--ink-4)]">{nextSession.name} {nextSession.start_time} 开始</div>
               )}
             </div>
           ) : (
@@ -306,18 +373,11 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
               <button
                 onClick={handleAddToCart}
                 disabled={cartAdding || cartAdded}
-                className={`px-4 py-3 border-2 rounded-xl font-bold transition-all active:scale-[0.97] ${
-                  cartAdded
-                    ? 'border-green-500 text-green-600 bg-green-50'
-                    : 'border-[#1890FF] text-[#1890FF] hover:bg-[#1890FF]/5'
-                }`}
+                className={`dq-btn dq-btn-lg ${cartAdded ? 'bg-[#22CEE0]/10 text-[#0E8F9C]' : 'dq-btn-outline'}`}
               >
                 {cartAdding ? '加入中...' : cartAdded ? '已加入' : '加入购物车'}
               </button>
-              <button
-                onClick={() => setShowPaymentModal(true)}
-                className="px-8 py-3 bg-gradient-to-r from-[#FE2C55] to-[#FF6B35] text-white font-bold rounded-xl active:scale-[0.97] transition-all shadow-lg shadow-red-200/50"
-              >
+              <button onClick={openPaymentModal} className="dq-btn dq-btn-danger dq-btn-lg">
                 立即抢购
               </button>
             </div>
@@ -325,65 +385,97 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
         </div>
       </div>
 
-      {/* Payment modal */}
+      {/* 支付弹窗 */}
       {showPaymentModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={() => { setShowPaymentModal(false); setPaymentPassword(""); }}>
-          <div className="bg-white w-full md:max-w-md md:rounded-2xl rounded-t-2xl p-6" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-[#1A1A1A]">确认抢购</h3>
-              <button onClick={() => { setShowPaymentModal(false); setPaymentPassword(""); }} className="text-gray-400 hover:text-gray-600 transition-colors">
-                <XIcon className="w-5 h-5" />
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(22,24,35,0.5)] md:items-center" onClick={() => { if (!grabbing) { setShowPaymentModal(false); setPaymentPassword(''); setMsg(''); } }}>
+          <div className="w-full rounded-t-2xl bg-white p-6 md:max-w-md md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-[var(--ink)]">确认抢购</h3>
+              <button
+                onClick={() => { if (!grabbing) { setShowPaymentModal(false); setPaymentPassword(''); setMsg(''); } }}
+                disabled={grabbing}
+                className="text-[var(--ink-4)] transition-colors hover:text-[var(--ink)] disabled:opacity-40"
+              >
+                <XIcon className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="bg-gradient-to-r from-[#1890FF]/5 to-[#00D4FF]/5 rounded-xl p-4 mb-4 border border-[#1890FF]/10">
+            <div className="mb-4 rounded-xl border border-[var(--hairline)] bg-[var(--surface-3)] p-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#1890FF]/10 to-[#00D4FF]/10 flex items-center justify-center">
-                  <CreditCardIcon className="w-6 h-6 text-[#1890FF]" />
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--brand-soft)]">
+                  <CreditCardIcon className="h-6 w-6 text-[var(--brand)]" />
                 </div>
-                <div className="flex-1">
-                  <div className="font-medium text-[#1A1A1A] text-sm">{coupon.name}</div>
-                  <div className="text-xs text-gray-400 mt-0.5">面值 ¥{formatPrice(coupon.price)}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium text-[var(--ink)]">{coupon.name}</div>
+                  <div className="mt-0.5 text-xs text-[var(--ink-4)]">面值 ¥{formatPrice(coupon.price)}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm text-gray-400">支付金额</div>
-                  <div className="text-xl font-bold text-[#1890FF] tabular-nums">¥{formatPrice(coupon.price)}</div>
+                  <div className="text-[11px] text-[var(--ink-4)]">单价</div>
+                  <div className="text-xl font-bold tabular-nums text-[var(--price)]">¥{formatPrice(coupon.price)}</div>
                 </div>
               </div>
-              {activeSession && (
-                <div className="text-xs text-gray-400 mt-2 pt-2 border-t border-[#1890FF]/10">
-                  当前场次：{activeSession.name} ({activeSession.start_time}-{activeSession.end_time})
+              <div className="mt-3 flex items-center justify-between border-t border-[var(--hairline)] pt-2.5 text-xs text-[var(--ink-4)]">
+                <span>场次：{couponSession?.name || activeSession?.name || '-'}（{couponSession?.start_time}-{couponSession?.end_time}）</span>
+                <span>余额 ¥{formatPrice(user?.balance ?? 0)}</span>
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-[var(--hairline)] pt-3">
+                <span className="text-[13px] text-[var(--ink-2)]">抢购数量</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((n) => Math.max(1, n - 1))}
+                    disabled={quantity <= 1 || grabbing}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--hairline)] text-lg text-[var(--ink-2)] transition-colors hover:border-[var(--brand)]/40 disabled:opacity-40"
+                  >
+                    −
+                  </button>
+                  <span className="w-10 text-center text-[15px] font-semibold tabular-nums text-[var(--ink)]">{quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((n) => Math.min(maxQuantity, n + 1))}
+                    disabled={quantity >= maxQuantity || grabbing}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--hairline)] text-lg text-[var(--ink-2)] transition-colors hover:border-[var(--brand)]/40 disabled:opacity-40"
+                  >
+                    +
+                  </button>
                 </div>
-              )}
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[12px] text-[var(--ink-4)]">
+                <span>单价 ¥{formatPrice(coupon.price)} · 最多可抢 {maxQuantity} 张</span>
+                <span>合计 <span className="text-[15px] font-bold tabular-nums text-[var(--price)]">¥{formatPrice(coupon.price * quantity)}</span></span>
+              </div>
             </div>
 
-            <div className="mb-4">
-              <label className="text-sm text-gray-500 mb-2 block flex items-center gap-1">
-                <LockIcon className="w-4 h-4 text-gray-400" />
+            <form onSubmit={handleGrab}>
+              <label htmlFor="pay-password" className="dq-label flex items-center gap-1">
+                <LockIcon className="h-4 w-4 text-[var(--ink-4)]" />
                 支付密码
               </label>
               <input
+                id="pay-password"
                 type="password"
+                inputMode="numeric"
                 maxLength={6}
                 value={paymentPassword}
-                onChange={(e) => setPaymentPassword(e.target.value.replace(/\D/g, ""))}
-                placeholder="请输入6位支付密码"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-center text-xl tracking-[0.5em] focus:border-[#1890FF] focus:ring-2 focus:ring-[#1890FF]/20 outline-none transition-all"
+                onChange={(e) => { setPaymentPassword(e.target.value.replace(/\D/g, '')); setMsg(''); }}
+                placeholder="请输入 6 位支付密码"
+                autoFocus
+                className="dq-input mt-2 text-center text-xl tracking-[0.5em]"
               />
-            </div>
-
-            <button
-              onClick={handleGrab}
-              disabled={grabbing || !paymentPassword}
-              className="w-full py-3.5 bg-gradient-to-r from-[#FE2C55] to-[#FF6B35] text-white font-bold rounded-xl disabled:opacity-50 active:scale-[0.97] transition-all shadow-lg shadow-red-200/50 disabled:shadow-none"
-            >
-              {grabbing ? "抢购中..." : "确认支付 ¥" + formatPrice(coupon.price)}
-            </button>
+              {msg && <p className="mt-2 text-xs text-[var(--price)]">{msg}</p>}
+              <button type="submit" disabled={grabbing || paymentPassword.length < 6} className="dq-btn dq-btn-danger dq-btn-lg mt-4 w-full">
+                {grabbing ? '抢购中...' : `确认支付 ¥${formatPrice(coupon.price * quantity)}`}
+              </button>
+              <p className="mt-2 flex items-center justify-center gap-1 text-[11px] text-[var(--ink-4)]">
+                <InfoIcon className="h-3 w-3" />
+                抢购成功后不可撤销，请确认场次与金额
+              </p>
+            </form>
           </div>
         </div>
       )}
 
-      {/* Bottom Navigation - mobile only */}
+      <GrabNotification isActive={sessionState === 'active'} couponNames={[coupon.name]} />
       <Footer />
       <BottomNav active="mall" />
     </div>

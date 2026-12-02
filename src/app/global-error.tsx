@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect } from 'react';
 
 /** 根布局异常兜底（layout 本身报错时使用） */
@@ -31,12 +32,12 @@ export default function GlobalError({
               >
                 重新加载
               </button>
-              <a
+              <Link
                 href="/"
                 style={{ height: 36, lineHeight: '36px', padding: '0 20px', borderRadius: 8, border: '1px solid #1966ff', color: '#1966ff', fontSize: 13, fontWeight: 500, textDecoration: 'none' }}
               >
                 返回首页
-              </a>
+              </Link>
             </div>
           </div>
         </div>

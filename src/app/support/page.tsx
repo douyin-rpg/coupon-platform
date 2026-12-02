@@ -4,13 +4,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createWsConnection, type WsConnection } from '@/lib/ws-client';
-import {
-  ArrowLeftIcon,
-  MusicIcon,
-  SendIcon,
-  CheckCircleIcon,
-  PictureIcon,
-} from '@/components/icons';
+import { ArrowLeftIcon, MusicIcon, SendIcon, PictureIcon } from '@/components/icons';
 import type { ChatConversation, ChatMessage, SupportSettings } from '@/lib/support';
 
 const DEFAULT_SETTINGS: SupportSettings = {
@@ -20,6 +14,21 @@ const DEFAULT_SETTINGS: SupportSettings = {
   auto_greeting: '',
   avatar: '',
 };
+
+const FAQ_LIST = [
+  { q: '抢券失败怎么办？', icon: '🎫' },
+  { q: '回兑多久到账？', icon: '🔁' },
+  { q: '提现手续费多少？', icon: '💳' },
+  { q: '怎么绑定收款银行卡？', icon: '🏦' },
+];
+
+interface PendingMessage {
+  id: string;
+  content: string;
+  msgType: 'text' | 'image';
+  imageUrl?: string;
+  status: 'sending' | 'failed';
+}
 
 function compressImage(file: File, maxSize = 900, quality = 0.72): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -49,40 +58,124 @@ function compressImage(file: File, maxSize = 900, quality = 0.72): Promise<strin
   });
 }
 
+function mergeMessages(prev: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const map = new Map(prev.map((m) => [m.id, m]));
+  incoming.forEach((m) => {
+    const old = map.get(m.id);
+    map.set(m.id, old && old.is_read && !m.is_read ? old : { ...old, ...m });
+  });
+  return [...map.values()].sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+  );
+}
+
+function isWorkTime(settings: SupportSettings): boolean {
+  const now = new Date();
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const parse = (s: string) => {
+    const [h, m] = s.split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  const start = parse(settings.work_start);
+  const end = parse(settings.work_end);
+  return start <= end ? cur >= start && cur <= end : cur >= start || cur <= end;
+}
+
 export default function SupportPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [conversation, setConversation] = useState<ChatConversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pending, setPending] = useState<PendingMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [connecting, setConnecting] = useState(true);
   const [settings, setSettings] = useState<SupportSettings>(DEFAULT_SETTINGS);
   const [sendingImage, setSendingImage] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [toast, setToast] = useState('');
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveContact, setLeaveContact] = useState('');
+  const [leaveContent, setLeaveContent] = useState('');
+  const [ratingOpen, setRatingOpen] = useState(true);
+  const [ratingScore, setRatingScore] = useState(0);
+  const [ratingResolved, setRatingResolved] = useState(true);
+  const [ratingComment, setRatingComment] = useState('');
+  const [ratingSubmitted, setRatingSubmitted] = useState(false);
+  const [hasMoreHistory, setHasMoreHistory] = useState(false);
+  const [pollingMode, setPollingMode] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const connRef = useRef<WsConnection | null>(null);
+  const conversationRef = useRef<ChatConversation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const scrollBoxRef = useRef<HTMLDivElement | null>(null);
+  const lastCreatedRef = useRef('');
+  const pendingTimers = useRef<Map<string, number>>(new Map());
+  const toastTimer = useRef<number | null>(null);
+  const wsFailRef = useRef(0);
+  const baseTitleRef = useRef('');
 
-  // 登录守卫
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login?redirect=/support');
-    }
-  }, [loading, user, router]);
+  conversationRef.current = conversation;
 
-  // 滚动到底部
+  const showToast = useCallback((text: string) => {
+    setToast(text);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2600);
+  }, []);
+
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     });
   }, []);
 
-  // 加载历史（REST 兜底，供非 WS 环境/首次加载）
+  const updateLastCreated = useCallback((list: ChatMessage[]) => {
+    const latest = list.reduce((acc, m) => (m.created_at > acc ? m.created_at : acc), '');
+    if (latest && latest > lastCreatedRef.current) lastCreatedRef.current = latest;
+  }, []);
+
+  const clearPending = useCallback((clientMsgId: string) => {
+    setPending((prev) => prev.filter((p) => p.id !== clientMsgId));
+    const timer = pendingTimers.current.get(clientMsgId);
+    if (timer) window.clearTimeout(timer);
+    pendingTimers.current.delete(clientMsgId);
+  }, []);
+
+  const markRead = useCallback(() => {
+    const cid = conversationRef.current?.id;
+    if (!cid) return;
+    if (connRef.current && connRef.current.readyState === WebSocket.OPEN) {
+      connRef.current.send({ type: 'chat:read', payload: { conversationId: cid } });
+    } else {
+      fetch('/api/user/support/read', { method: 'POST' }).catch(() => {});
+    }
+  }, []);
+
+  const markMyMessagesRead = useCallback(() => {
+    setMessages((prev) => prev.map((m) => (m.sender === 'user' ? { ...m, is_read: true } : m)));
+  }, []);
+
+  // 登录守卫
+  useEffect(() => {
+    if (!loading && !user) router.push('/login?redirect=/support');
+  }, [loading, user, router]);
+
+  // 页面切回时恢复标题
+  useEffect(() => {
+    baseTitleRef.current = document.title;
+    const onVis = () => {
+      if (!document.hidden) document.title = baseTitleRef.current || '惠抢券 - 优惠券抢购平台';
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  // 初次加载历史
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-
     const load = async () => {
       try {
         const res = await fetch('/api/user/support');
@@ -90,33 +183,56 @@ export default function SupportPage() {
         const data = await res.json();
         if (cancelled) return;
         setConversation(data.conversation || null);
-        setMessages((data.messages || []) as ChatMessage[]);
+        const initialMessages = (data.messages || []) as ChatMessage[];
+        setMessages(initialMessages);
+        setHasMoreHistory(initialMessages.length >= 200);
+        updateLastCreated(initialMessages);
         if (data.settings) setSettings(data.settings as SupportSettings);
         setLoadFailed(false);
         scrollToBottom();
+        if ((data.unread || 0) > 0) markRead();
       } catch {
         if (!cancelled) setLoadFailed(true);
+      } finally {
+        if (!cancelled) setConnecting(false);
       }
     };
     load();
-
     return () => {
       cancelled = true;
     };
-  }, [user, scrollToBottom]);
+  }, [user, scrollToBottom, updateLastCreated, markRead]);
 
-  // WebSocket 连接
+  // WebSocket
   useEffect(() => {
     if (!user) return;
-
     const conn = createWsConnection({
       path: '/ws/chat',
       onOpen: () => {
+        wsFailRef.current = 0;
+        setPollingMode(false);
         setConnected(true);
+        setConnecting(false);
         setLoadFailed(false);
       },
-      onClose: () => setConnected(false),
-      onError: () => setConnected(false),
+      onClose: () => {
+        setConnected(false);
+        setConnecting(true);
+        wsFailRef.current += 1;
+        // 连续失败（如 Vercel 无 WebSocket）→ 切轮询模式，不再常驻提示断线
+        if (wsFailRef.current >= 2) {
+          setPollingMode(true);
+          setConnecting(false);
+        }
+      },
+      onError: () => {
+        setConnected(false);
+        wsFailRef.current += 1;
+        if (wsFailRef.current >= 2) {
+          setPollingMode(true);
+          setConnecting(false);
+        }
+      },
       onMessage: (msg) => {
         if (msg.type === 'chat:ready') return;
         if (msg.type === 'chat:init') {
@@ -127,7 +243,9 @@ export default function SupportPage() {
           };
           setConversation(p.conversation || null);
           setMessages((p.messages || []) as ChatMessage[]);
+          updateLastCreated((p.messages || []) as ChatMessage[]);
           if (p.settings) setSettings(p.settings as SupportSettings);
+          setConnecting(false);
           scrollToBottom();
           return;
         }
@@ -140,18 +258,31 @@ export default function SupportPage() {
           const p = (msg.payload || {}) as {
             conversation: ChatConversation;
             message: ChatMessage;
+            clientMsgId?: string;
           };
+          if (p.clientMsgId) clearPending(p.clientMsgId);
           setConversation(p.conversation || null);
-          setMessages(prev => {
-            if (prev.some(m => m.id === p.message.id)) return prev;
-            return [...prev, p.message];
-          });
+          setMessages((prev) => mergeMessages(prev, [p.message]));
+          updateLastCreated([p.message]);
           scrollToBottom();
+          if (p.message.sender === 'admin') {
+            markRead();
+            if (document.hidden) document.title = '【新回复】惠抢券在线客服';
+          }
+          return;
+        }
+        if (msg.type === 'chat:read') {
+          const p = (msg.payload || {}) as { role?: string };
+          if (p.role === 'admin') markMyMessagesRead();
           return;
         }
         if (msg.type === 'chat:closed') {
-          const p = (msg.payload || {}) as { conversation: ChatConversation; by?: string };
+          const p = (msg.payload || {}) as { conversation: ChatConversation };
           setConversation(p.conversation || null);
+          setRatingSubmitted(false);
+          setRatingScore(0);
+          setRatingComment('');
+          setRatingResolved(true);
           return;
         }
         if (msg.type === 'chat:reopen') {
@@ -159,69 +290,128 @@ export default function SupportPage() {
           setConversation(p.conversation || null);
           return;
         }
+        if (msg.type === 'chat:error') {
+          const p = (msg.payload || {}) as { message?: string };
+          if (p.message) showToast(p.message);
+        }
       },
     });
     connRef.current = conn;
-
     return () => {
       conn.close();
       connRef.current = null;
+      setConnected(false);
     };
-  }, [user, scrollToBottom]);
+  }, [user, scrollToBottom, updateLastCreated, markRead, markMyMessagesRead, clearPending, showToast]);
 
-  // 轮询兜底
+  // 进入轮询模式后关闭 WS（Vercel 等无 WebSocket 环境不再持续重试）
   useEffect(() => {
-    if (!user || connected) return;
-    const timer = setInterval(async () => {
+    if (!pollingMode) return;
+    connRef.current?.close();
+    connRef.current = null;
+    setConnected(false);
+  }, [pollingMode]);
+
+  // 轮询兜底（增量拉取，WS 断开时也能收到新消息/已读状态）
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const tick = async () => {
       try {
-        const res = await fetch('/api/user/support');
+        const after = lastCreatedRef.current;
+        const res = await fetch(`/api/user/support${after ? `?after=${encodeURIComponent(after)}` : ''}`);
         if (!res.ok) return;
         const data = await res.json();
+        if (cancelled) return;
         setConversation(data.conversation || null);
         if (data.settings) setSettings(data.settings as SupportSettings);
-        setMessages(prev => {
-          const serverMsgs = (data.messages || []) as ChatMessage[];
-          if (serverMsgs.length > prev.length) return serverMsgs;
-          return prev;
-        });
+        const incoming = (data.messages || []) as ChatMessage[];
+        if (incoming.length) {
+          setMessages((prev) => mergeMessages(prev, incoming));
+          updateLastCreated(incoming);
+          if (incoming.some((m) => m.sender === 'admin')) {
+            markRead();
+            if (document.hidden) document.title = '【新回复】惠抢券在线客服';
+          }
+          scrollToBottom();
+        }
+        if ((data.unread || 0) > 0) markRead();
       } catch {
         // ignore
       }
+    };
+    const timer = window.setInterval(() => {
+      if (!connected) void tick();
     }, 2500);
-    return () => clearInterval(timer);
-  }, [user, connected]);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [user, connected, updateLastCreated, markRead, scrollToBottom]);
 
-  const sendMessage = useCallback(
+  const loadEarlier = useCallback(async () => {
+    if (loadingMore || !messages.length) return;
+    setLoadingMore(true);
+    try {
+      const first = messages[0];
+      const res = await fetch(`/api/user/support?before=${encodeURIComponent(first.created_at)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const older = (data.messages || []) as ChatMessage[];
+        if (older.length < 50) setHasMoreHistory(false);
+        if (older.length) {
+          setMessages(prev => mergeMessages(older, prev));
+          setHasMoreHistory(older.length >= 50);
+        }
+      }
+    } catch {
+      // ignore
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, messages]);
+
+  const sendChatMessage = useCallback(
     async (content: string, msgType: 'text' | 'image' = 'text', imageUrl?: string) => {
       if (!content) return;
-      // 乐观发送（WS 优先）
+      const clientMsgId = `c${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
+      setPending((prev) => [...prev, { id: clientMsgId, content, msgType, imageUrl, status: 'sending' }]);
+      scrollToBottom();
+
+      const markFailed = () => {
+        setPending((prev) => prev.map((p) => (p.id === clientMsgId ? { ...p, status: 'failed' } : p)));
+      };
+      const timer = window.setTimeout(() => markFailed(), 12000);
+      pendingTimers.current.set(clientMsgId, timer);
+
       if (connRef.current && connRef.current.readyState === WebSocket.OPEN) {
-        connRef.current.send({
-          type: 'chat:send',
-          payload: { content, msgType, imageUrl },
-        });
+        connRef.current.send({ type: 'chat:send', payload: { content, msgType, imageUrl, clientMsgId } });
         return;
       }
-      // REST 兜底
+
       try {
         const res = await fetch('/api/user/support', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ content, msgType, imageUrl }),
         });
-        if (res.ok) {
-          const data = await res.json();
-          setMessages(prev =>
-            prev.some(m => m.id === data.message.id) ? prev : [...prev, data.message],
-          );
-          setConversation(data.conversation || null);
-          scrollToBottom();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || '发送失败');
+        clearPending(clientMsgId);
+        const incoming: ChatMessage[] = [];
+        if (data.message) incoming.push(data.message);
+        if (data.autoReply) incoming.push(data.autoReply);
+        if (incoming.length) {
+          setMessages((prev) => mergeMessages(prev, incoming));
+          updateLastCreated(incoming);
         }
+        setConversation(data.conversation || null);
+        scrollToBottom();
       } catch {
-        // ignore
+        markFailed();
       }
     },
-    [scrollToBottom],
+    [scrollToBottom, clearPending, updateLastCreated],
   );
 
   const handleSend = async () => {
@@ -229,39 +419,82 @@ export default function SupportPage() {
     if (!text || sending) return;
     setInput('');
     setSending(true);
-    await sendMessage(text);
+    await sendChatMessage(text);
     setSending(false);
+  };
+
+  const retryPending = async (item: PendingMessage) => {
+    clearPending(item.id);
+    await sendChatMessage(item.content, item.msgType, item.imageUrl);
   };
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('请选择图片文件');
+      return;
+    }
     if (file.size > 8 * 1024 * 1024) {
+      showToast('图片不能超过 8MB');
       return;
     }
     setSendingImage(true);
     try {
       const dataUrl = await compressImage(file);
-      // 立即在本地追加自己的图片消息（乐观 UI），服务端回包会去重
-      const optimistic: ChatMessage = {
-        id: `local-${Date.now()}`,
-        conversation_id: conversation?.id || '',
-        sender: 'user',
-        content: '[图片]',
-        is_read: false,
-        created_at: new Date().toISOString(),
-        msg_type: 'image',
-        image_url: dataUrl,
-      };
-      setMessages(prev => [...prev, optimistic]);
-      scrollToBottom();
-      await sendMessage('[图片]', 'image', dataUrl);
+      let imageUrl = dataUrl;
+      // 优先上传到 Supabase Storage，消息里只存 URL（避免大 base64 入库）
+      try {
+        const blob = await (await fetch(dataUrl)).blob();
+        const fd = new FormData();
+        fd.append('file', new File([blob], `chat-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+        const up = await fetch('/api/upload', { method: 'POST', body: fd });
+        if (up.ok) {
+          const json = await up.json();
+          if (json?.url) imageUrl = json.url as string;
+        }
+      } catch {
+        // 上传失败退回 dataURL（服务端限制 2MB 内）
+      }
+      await sendChatMessage('[图片]', 'image', imageUrl);
     } catch {
-      // ignore
+      showToast('图片发送失败，请重试');
     } finally {
       setSendingImage(false);
+    }
+  };
+
+  const submitLeaveMessage = async () => {
+    const contact = leaveContact.trim();
+    const text = leaveContent.trim();
+    if (!contact || !text) {
+      showToast('请填写联系方式和问题描述');
+      return;
+    }
+    await sendChatMessage(`【离线留言】\n联系方式：${contact}\n问题：${text}`);
+    setLeaveOpen(false);
+    setLeaveContact('');
+    setLeaveContent('');
+    showToast('留言已提交，客服上线后会尽快联系您');
+  };
+
+  const submitRating = async () => {
+    if (!ratingScore) {
+      showToast('请先选择星级');
+      return;
+    }
+    try {
+      const res = await fetch('/api/user/support/rating', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ score: ratingScore, resolved: ratingResolved, comment: ratingComment }),
+      });
+      if (!res.ok) throw new Error();
+      setRatingSubmitted(true);
+      showToast('感谢您的评价');
+    } catch {
+      showToast('评价提交失败，请稍后再试');
     }
   };
 
@@ -283,6 +516,7 @@ export default function SupportPage() {
   };
 
   const isClosed = conversation?.status === 'closed';
+  const offlineNow = settings.online === 'offline' || !isWorkTime(settings);
   const statusText =
     settings.online === 'busy'
       ? '客服忙碌中，请耐心等待'
@@ -308,7 +542,6 @@ export default function SupportPage() {
           >
             <ArrowLeftIcon className="w-5 h-5" />
           </button>
-          {/* 抖音音符客服头像（可配置真实头像） */}
           <div className="relative">
             {settings.avatar ? (
               <img
@@ -334,14 +567,50 @@ export default function SupportPage() {
             </p>
           </div>
           <span className="text-[11px] text-white/50 bg-white/5 border border-white/10 rounded-full px-2.5 py-1 whitespace-nowrap">
-            工作时间 {settings.work_start}-{settings.work_end}
+            {pollingMode ? '自动刷新' : `工作时间 ${settings.work_start}-${settings.work_end}`}
           </span>
         </div>
       </header>
 
+      {/* 断线提示 */}
+      {!connected && !pollingMode && !loading && (connecting || loadFailed || messages.length > 0) && (
+        <div className="bg-amber-50 border-b border-amber-100 text-[12px] text-amber-700 px-4 py-2 text-center">
+          {loadFailed
+            ? '连接服务器失败，正在自动重试…'
+            : connecting
+              ? '网络不稳定，正在重连…消息可能延迟'
+              : '连接已断开，正在重连…'}
+          <button
+            onClick={() => window.location.reload()}
+            className="ml-2 underline underline-offset-2 hover:text-amber-900"
+          >
+            立即刷新
+          </button>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full bg-black/80 px-4 py-2 text-[12px] text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+
       {/* Chat body */}
       <div className="flex-1 max-w-3xl w-full mx-auto flex flex-col min-h-0">
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+        <div ref={scrollBoxRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+          {hasMoreHistory && (
+            <div className="flex justify-center">
+              <button
+                onClick={() => void loadEarlier()}
+                disabled={loadingMore}
+                className="rounded-full border border-gray-200 bg-white px-4 py-1.5 text-[11.5px] text-gray-500 hover:border-[#1890FF] hover:text-[#1890FF] disabled:opacity-50"
+              >
+                {loadingMore ? '加载中…' : '加载更早的消息'}
+              </button>
+            </div>
+          )}
+
           {/* 系统欢迎语 */}
           <div className="flex justify-center">
             <div className="max-w-[85%] bg-white rounded-xl rounded-tl-sm border border-gray-100 shadow-sm px-4 py-2.5 text-[12.5px] text-gray-500 leading-relaxed">
@@ -350,18 +619,130 @@ export default function SupportPage() {
             </div>
           </div>
 
-          {/* 会话已结束提示 */}
+          {/* FAQ 快捷入口 */}
+          <div className="flex flex-wrap justify-center gap-2">
+            {FAQ_LIST.map((faq) => (
+              <button
+                key={faq.q}
+                onClick={() => {
+                  setInput(faq.q);
+                  void sendChatMessage(faq.q);
+                }}
+                className="rounded-full border border-[#1890FF]/25 bg-white px-3 py-1.5 text-[12px] text-[#1890FF] shadow-sm transition-colors hover:bg-blue-50 active:scale-95"
+              >
+                <span className="mr-1">{faq.icon}</span>
+                {faq.q}
+              </button>
+            ))}
+          </div>
+
+          {/* 离线留言入口 */}
+          {offlineNow && !leaveOpen && (
+            <div className="flex justify-center">
+              <button
+                onClick={() => setLeaveOpen(true)}
+                className="rounded-full border border-dashed border-gray-300 bg-white px-4 py-1.5 text-[12px] text-gray-500 hover:border-[#1890FF] hover:text-[#1890FF]"
+              >
+                客服当前不在线，点此留言
+              </button>
+            </div>
+          )}
+
+          {leaveOpen && (
+            <div className="mx-auto w-full max-w-sm rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+              <p className="text-[13px] font-medium text-gray-700">离线留言</p>
+              <p className="mt-1 text-[11px] text-gray-400">客服上线后会通过您留下的联系方式回复</p>
+              <input
+                value={leaveContact}
+                onChange={(e) => setLeaveContact(e.target.value)}
+                placeholder="手机号 / 微信号 / 邮箱"
+                className="mt-3 w-full rounded-lg border border-gray-200 px-3 py-2 text-[13px] outline-none focus:border-[#1890FF]"
+              />
+              <textarea
+                value={leaveContent}
+                onChange={(e) => setLeaveContent(e.target.value)}
+                rows={3}
+                placeholder="请描述您的问题"
+                className="mt-2 w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-[13px] outline-none focus:border-[#1890FF]"
+              />
+              <div className="mt-3 flex gap-2">
+                <button
+                  onClick={submitLeaveMessage}
+                  className="flex-1 rounded-lg bg-[#1890FF] py-2 text-[13px] font-medium text-white hover:bg-[#0f7ae5]"
+                >
+                  提交留言
+                </button>
+                <button
+                  onClick={() => setLeaveOpen(false)}
+                  className="rounded-lg border border-gray-200 px-4 py-2 text-[13px] text-gray-500 hover:bg-gray-50"
+                >
+                  取消
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 会话已结束 + 满意度评价 */}
           {isClosed && (
             <div className="flex flex-col items-center gap-2 py-2">
               <div className="text-[12px] text-gray-400 bg-gray-100 rounded-full px-4 py-1.5">
                 本次会话已结束，感谢您的咨询
               </div>
+              {ratingOpen && !ratingSubmitted ? (
+                <div className="w-full max-w-sm rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+                  <p className="text-[13px] font-medium text-gray-700">本次服务您满意吗？</p>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        onClick={() => setRatingScore(star)}
+                        className={`text-2xl transition-transform active:scale-90 ${ratingScore >= star ? 'text-amber-400' : 'text-gray-200'}`}
+                        aria-label={`${star} 星`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                    <span className="ml-1 text-[12px] text-gray-400">{ratingScore ? `${ratingScore} 星` : '请选择'}</span>
+                  </div>
+                  <label className="mt-2 flex items-center gap-2 text-[12px] text-gray-500">
+                    <input
+                      type="checkbox"
+                      checked={ratingResolved}
+                      onChange={(e) => setRatingResolved(e.target.checked)}
+                      className="h-4 w-4 accent-[#1890FF]"
+                    />
+                    问题已解决
+                  </label>
+                  <textarea
+                    value={ratingComment}
+                    onChange={(e) => setRatingComment(e.target.value)}
+                    rows={2}
+                    placeholder="补充建议（选填）"
+                    className="mt-2 w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-[12px] outline-none focus:border-[#1890FF]"
+                  />
+                  <button
+                    onClick={submitRating}
+                    disabled={!ratingScore}
+                    className={`mt-2 w-full rounded-lg py-2 text-[13px] font-medium text-white ${ratingScore ? 'bg-[#1890FF] hover:bg-[#0f7ae5]' : 'bg-gray-200'}`}
+                  >
+                    提交评价
+                  </button>
+                  <button
+                    onClick={() => setRatingOpen(false)}
+                    className="mt-1 w-full text-center text-[11px] text-gray-400 hover:text-gray-500"
+                  >
+                    暂不评价
+                  </button>
+                </div>
+              ) : ratingSubmitted ? (
+                <div className="text-[12px] text-green-600 bg-green-50 rounded-full px-4 py-1.5">已收到您的评价，感谢反馈</div>
+              ) : null}
               <button
                 onClick={() => {
                   if (connRef.current && connRef.current.readyState === WebSocket.OPEN) {
                     connRef.current.send({ type: 'chat:send', payload: { content: '您好，我回来了' } });
                   } else {
-                    sendMessage('您好，我回来了');
+                    void sendChatMessage('您好，我回来了');
                   }
                 }}
                 className="text-[12px] text-[#1890FF] bg-blue-50 rounded-full px-4 py-1.5 hover:bg-blue-100 transition-colors"
@@ -381,6 +762,7 @@ export default function SupportPage() {
                       const data = await res.json();
                       setConversation(data.conversation || null);
                       setMessages((data.messages || []) as ChatMessage[]);
+                      updateLastCreated((data.messages || []) as ChatMessage[]);
                       if (data.settings) setSettings(data.settings as SupportSettings);
                       setLoadFailed(false);
                       scrollToBottom();
@@ -396,7 +778,7 @@ export default function SupportPage() {
             </div>
           )}
 
-          {messages.map(msg => {
+          {messages.map((msg) => {
             const isMine = msg.sender === 'user';
             const isImage = msg.msg_type === 'image';
             return (
@@ -448,19 +830,46 @@ export default function SupportPage() {
                       </div>
                     </div>
                   )}
-                  {isMine && !isImage && (
-                    <span className="text-[10px] text-gray-300 mb-0.5">
-                      <CheckCircleIcon className="w-3.5 h-3.5" />
+                  {isMine && (
+                    <span className={`text-[10px] mb-0.5 whitespace-nowrap ${msg.is_read ? 'text-[#1890FF]' : 'text-gray-300'}`}>
+                      {msg.is_read ? '已读' : '已送达'}
                     </span>
                   )}
                 </div>
               </div>
             );
           })}
+
+          {/* 待发送消息（乐观 UI） */}
+          {pending.map((item) => (
+            <div key={item.id} className="flex justify-end">
+              <div className="max-w-[78%] flex flex-row-reverse items-end gap-1.5">
+                {item.msgType === 'image' ? (
+                  <div className="overflow-hidden rounded-xl rounded-br-sm border border-[#1890FF]/30 shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={item.imageUrl || ''} alt="图片发送中" className="max-w-[240px] max-h-64 object-cover block opacity-80" />
+                  </div>
+                ) : (
+                  <div className="rounded-xl rounded-br-sm bg-gradient-to-br from-[#1890FF] to-[#00B4FF] px-3.5 py-2.5 text-[13.5px] leading-relaxed text-white shadow-sm">
+                    <div className="whitespace-pre-wrap break-words">{item.content}</div>
+                  </div>
+                )}
+                <span className="mb-0.5 text-[10px] whitespace-nowrap">
+                  {item.status === 'sending' ? (
+                    <span className="text-gray-400">发送中…</span>
+                  ) : (
+                    <button onClick={() => void retryPending(item)} className="text-[var(--price)] underline underline-offset-2">
+                      发送失败 · 重发
+                    </button>
+                  )}
+                </span>
+              </div>
+            </div>
+          ))}
           {sendingImage && (
             <div className="flex justify-end">
               <div className="px-3 py-2 text-[11px] text-gray-400 bg-white border border-gray-100 rounded-xl rounded-br-sm shadow-sm">
-                图片发送中...
+                图片上传中...
               </div>
             </div>
           )}
@@ -488,11 +897,11 @@ export default function SupportPage() {
             </button>
             <textarea
               value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={e => {
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
-                  handleSend();
+                  void handleSend();
                 }
               }}
               rows={1}
@@ -500,7 +909,7 @@ export default function SupportPage() {
               className="flex-1 resize-none rounded-lg border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#1890FF] focus:ring-2 focus:ring-[#1890FF]/10 outline-none px-3.5 py-2.5 text-[13.5px] min-h-[42px] max-h-32 transition-all"
             />
             <button
-              onClick={handleSend}
+              onClick={() => void handleSend()}
               disabled={!input.trim() || sending}
               className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg font-medium text-[13.5px] transition-all active:scale-95 ${
                 input.trim()
@@ -513,7 +922,7 @@ export default function SupportPage() {
             </button>
           </div>
           <p className="text-[10.5px] text-gray-300 mt-1.5 pl-1">
-            请文明用语，禁止发布违法违规内容；如遇紧急问题请拨打客服热线。
+            常见问题会自动回复；如未解决请继续描述，客服会尽快接入。
           </p>
         </div>
       </div>

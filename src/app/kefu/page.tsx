@@ -52,6 +52,18 @@ interface DeviceInfo {
   browser: string;
 }
 
+interface CustomerInfo {
+  balance: number;
+  credit_score: number | null;
+  bankBound: boolean;
+  bankName: string;
+  bankCardLast4: string;
+  paymentPasswordSet: boolean;
+  couponCount: number;
+  pendingWithdrawals: number;
+  pendingRedemptions: number;
+}
+
 interface QuickReply {
   id: string;
   content: string;
@@ -114,13 +126,14 @@ export default function KefuWorkbenchPage() {
   // ── 会话列表 ──
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('open');
+  const [filter, setFilter] = useState<'all' | 'open' | 'closed' | 'pending'>('open');
   const [keyword, setKeyword] = useState('');
   const [unreadTotal, setUnreadTotal] = useState(0);
 
   // ── 当前会话 ──
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeUser, setActiveUser] = useState<UserInfo | null>(null);
+  const [customer, setCustomer] = useState<CustomerInfo | null>(null);
   const [device, setDevice] = useState<DeviceInfo | null>(null);
   const [activeConv, setActiveConv] = useState<ConversationItem | null>(null);
 
@@ -154,6 +167,8 @@ export default function KefuWorkbenchPage() {
   activeRef.current = activeId;
   const conversationsRef = useRef<ConversationItem[]>([]);
   conversationsRef.current = conversations;
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
   const settingsRef = useRef<SupportSettings>(settings);
   settingsRef.current = settings;
   const soundOnRef = useRef(true);
@@ -168,14 +183,16 @@ export default function KefuWorkbenchPage() {
   // 拉取会话列表（轮询高频调用，不覆盖正在编辑的表单值）
   const fetchConversations = useCallback(async () => {
     try {
-      const res = await fetch(`/api/admin/support?status=${filter}`);
+      const statusParam = filter === 'pending' ? 'open' : filter;
+      const res = await fetch(`/api/admin/support?status=${statusParam}`);
       if (res.status === 401) {
         window.location.href = '/admin';
         return;
       }
       if (res.ok) {
         const data = await res.json();
-        const list = (data.conversations || []) as ConversationItem[];
+        const raw = (data.conversations || []) as ConversationItem[];
+        const list = filter === 'pending' ? raw.filter(c => (c.unread_admin || 0) > 0) : raw;
         setConversations(list);
         const unread = list.filter(c => (c.unread_admin || 0) > 0).length;
         setUnreadTotal(unread);
@@ -190,16 +207,33 @@ export default function KefuWorkbenchPage() {
 
   // 拉取指定会话
   const loadMessages = useCallback(
-    async (conversationId: string) => {
+    async (conversationId: string, incremental = false) => {
       try {
-        const res = await fetch(`/api/admin/support?conversationId=${conversationId}`);
+        const after = incremental
+          ? messagesRef.current.reduce((acc, m) => (m.created_at > acc ? m.created_at : acc), '')
+          : '';
+        const res = await fetch(
+          `/api/admin/support?conversationId=${conversationId}${after ? `&after=${encodeURIComponent(after)}` : ''}`,
+        );
         if (res.ok) {
           const data = await res.json();
-          setMessages(data.messages || []);
+          const incoming = (data.messages || []) as ChatMessage[];
+          if (incremental) {
+            if (incoming.length) {
+              setMessages(prev => {
+                const ids = new Set(prev.map(m => m.id));
+                return [...prev, ...incoming.filter(m => !ids.has(m.id))];
+              });
+              scrollToBottom();
+            }
+          } else {
+            setMessages(incoming);
+            scrollToBottom();
+          }
           setActiveUser(data.user || null);
+          setCustomer(data.customer || null);
           setDevice(data.device || null);
           setActiveConv(data.conversation || null);
-          scrollToBottom();
         }
       } catch {
         // ignore
@@ -470,6 +504,23 @@ export default function KefuWorkbenchPage() {
               playNewMessageSound();
               flashTitle();
             }
+            if (
+              !isActive &&
+              document.hidden &&
+              typeof Notification !== 'undefined' &&
+              Notification.permission === 'granted'
+            ) {
+              try {
+                const u = p.conversation.users;
+                const who = u?.real_name || u?.username || '客户';
+                new Notification('新客户消息', {
+                  body: `${who}：${p.message.content.slice(0, 60)}`,
+                  tag: 'kefu-message',
+                });
+              } catch {
+                // ignore
+              }
+            }
           }
           if (activeRef.current === p.conversation.id) {
             setMessages(prev =>
@@ -554,6 +605,9 @@ export default function KefuWorkbenchPage() {
 
   // 提示音开关
   const toggleSound = () => {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
     setSoundOn(prev => {
       const next = !prev;
       soundOnRef.current = next;
@@ -569,7 +623,7 @@ export default function KefuWorkbenchPage() {
       fetchConversations();
       // 关键：同步刷新当前正在查看的会话消息，否则 WS 断开时收不到用户新消息
       const id = activeRef.current;
-      if (id) loadMessages(id);
+      if (id) loadMessages(id, true);
     }, 2000);
     return () => clearInterval(timer);
   }, [connected, fetchConversations, loadMessages]);
@@ -867,7 +921,7 @@ export default function KefuWorkbenchPage() {
       {/* ═══ 工作台（垂直图标栏 + 左功能面板 + 聊天区 + 右客户信息）═══ */}
       <div className="flex-1 flex overflow-hidden">
         {/* ── 最左：垂直图标栏（CRMChat 风格）── */}
-        <aside className="w-[52px] flex-shrink-0 flex flex-col items-center bg-gradient-to-b from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-r border-white/5 py-2.5 z-10">
+        <aside className="hidden sm:flex w-[52px] flex-shrink-0 flex-col items-center bg-gradient-to-b from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-r border-white/5 py-2.5 z-10">
           {/* 客服头像（可上传，绿点在线） */}
           <button
             onClick={() => avatarInputRef.current?.click()}
@@ -960,7 +1014,7 @@ export default function KefuWorkbenchPage() {
         </aside>
 
         {/* ── 左功能面板：会话列表 / 快捷话术库 ── */}
-        <aside className="w-72 lg:w-80 flex-shrink-0 flex flex-col bg-white border-r border-gray-100">
+        <aside className={`${activeId ? 'hidden sm:flex' : 'flex'} w-full sm:w-72 lg:w-80 flex-shrink-0 flex-col bg-white border-r border-gray-100`}>
           {leftPanel === 'quickreplies' ? (
             <>
               {/* ═══ 快捷话术库面板 ═══ */}
@@ -982,7 +1036,13 @@ export default function KefuWorkbenchPage() {
                         <div key={r.id} className="group flex items-start gap-1.5">
                           <button
                             onClick={() => {
-                              if (activeId && !activeIsClosed) setInput(r.content);
+                              if (activeId && !activeIsClosed) {
+                                const name = activeUser?.real_name || activeUser?.username || '您';
+                                const text = r.content
+                                  .replace(/\{\{username\}\}|\{\{name\}\}/g, name)
+                                  .replace(/\{\{date\}\}/g, new Date().toLocaleDateString('zh-CN'));
+                                setInput(text);
+                              }
                             }}
                             className="flex-1 text-left text-[12px] text-gray-600 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 hover:border-[#1890FF]/40 hover:text-[#1890FF] hover:bg-[#F0F8FF] transition-colors"
                           >
@@ -1035,8 +1095,9 @@ export default function KefuWorkbenchPage() {
             </div>
             <div className="flex items-center gap-1 mt-3">
               {([
+                { key: 'pending', label: `待回复${unreadTotal ? ` · ${unreadTotal}` : ''}` },
                 { key: 'open', label: '进行中' },
-                { key: 'all', label: `全部${unreadTotal ? ` · ${unreadTotal}未读` : ''}` },
+                { key: 'all', label: '全部' },
                 { key: 'closed', label: '已结束' },
               ] as const).map(f => (
                 <button
@@ -1060,7 +1121,7 @@ export default function KefuWorkbenchPage() {
                 <div className="mx-auto w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center mb-3">
                   <HeadphoneIcon className="w-5 h-5 text-gray-300" />
                 </div>
-                <p className="text-xs text-gray-300">暂无{filter === 'open' ? '进行中' : ''}会话</p>
+                <p className="text-xs text-gray-300">暂无{filter === 'pending' ? '待回复' : filter === 'open' ? '进行中' : ''}会话</p>
               </div>
             )}
             {/* 分组：排队中（有未读）/ 我的对话（已读进行中）/ 访问中（已结束） */}
@@ -1074,6 +1135,7 @@ export default function KefuWorkbenchPage() {
               if (closed.length) groups.push({ title: '访问中', count: closed.length, list: closed });
               if (filter === 'all' && groups.length === 0) groups.push({ title: '全部会话', count: filtered.length, list: filtered });
               if (filter === 'open' && groups.length === 0) groups.push({ title: '进行中', count: filtered.length, list: filtered });
+              if (filter === 'pending' && groups.length === 0) groups.push({ title: '待回复', count: filtered.length, list: filtered });
               if (filter === 'closed' && groups.length === 0) groups.push({ title: '访问中', count: filtered.length, list: filtered });
               return groups.map(group => (
                 <div key={group.title}>
@@ -1132,6 +1194,11 @@ export default function KefuWorkbenchPage() {
                                 {unread > 99 ? '99+' : unread}
                               </span>
                             )}
+                            {!isClosed && unread > 0 && conv.last_message_at && Date.now() - new Date(conv.last_message_at).getTime() > 5 * 60 * 1000 && (
+                              <span className="text-[9px] text-[#FE2C55] bg-[#FE2C55]/10 rounded px-1 py-px whitespace-nowrap">
+                                超时 {Math.floor((Date.now() - new Date(conv.last_message_at).getTime()) / 60000)}m
+                              </span>
+                            )}
                             {conv.last_message_at && (
                               <span className="text-[10px] text-gray-300">{formatTime(conv.last_message_at)}</span>
                             )}
@@ -1155,11 +1222,18 @@ export default function KefuWorkbenchPage() {
         </aside>
 
         {/* ── 中：聊天区 ── */}
-        <main className="flex-1 flex flex-col min-w-0 bg-[#F5F7FA]">
+        <main className={`${activeId ? 'flex' : 'hidden sm:flex'} flex-1 flex-col min-w-0 bg-[#F5F7FA]`}>
           {/* 会话头 */}
           {activeId ? (
-            <div className="h-14 flex-shrink-0 flex items-center justify-between px-5 bg-white border-b border-gray-100">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="h-14 flex-shrink-0 flex items-center justify-between px-3 sm:px-5 bg-white border-b border-gray-100">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <button
+                  onClick={() => setActiveId(null)}
+                  className="sm:hidden flex-shrink-0 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
+                  aria-label="返回会话列表"
+                >
+                  ←
+                </button>
                 <span className="w-9 h-9 rounded-full flex-shrink-0 bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] flex items-center justify-center text-[13px] font-bold text-white">
                   {(activeUser?.real_name || activeUser?.username || '访').slice(0, 1)}
                 </span>
@@ -1407,6 +1481,53 @@ export default function KefuWorkbenchPage() {
                       {activeUser?.login_frozen || activeUser?.funds_frozen ? '已冻结' : '正常'}
                     </span>
                   </div>
+                </div>
+              </div>
+
+              {/* 资产与待办（客户 360） */}
+              <div className="px-5 py-4 border-b border-gray-50">
+                <p className="text-[11px] font-medium text-gray-400 mb-2.5 uppercase tracking-wide">资产与待办</p>
+                <div className="space-y-2 text-[11.5px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">账户余额</span>
+                    <span className="font-medium text-[#FE2C55]">
+                      ¥{(customer?.balance ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">信用分</span>
+                    <span className="text-gray-700">{customer?.credit_score ?? '-'}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">收款银行卡</span>
+                    <span className="text-gray-700 truncate max-w-[150px]">
+                      {customer?.bankBound
+                        ? `${customer.bankName || '已绑定'}${customer.bankCardLast4 ? `（尾号${customer.bankCardLast4}）` : ''}`
+                        : '未绑定'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">持券数量</span>
+                    <span className="text-gray-700">{customer?.couponCount ?? 0}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">待审核提现</span>
+                    <span className={(customer?.pendingWithdrawals || 0) > 0 ? 'text-[#FE2C55] font-medium' : 'text-gray-700'}>
+                      {customer?.pendingWithdrawals ?? 0}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">待审核回兑</span>
+                    <span className={(customer?.pendingRedemptions || 0) > 0 ? 'text-[#FE2C55] font-medium' : 'text-gray-700'}>
+                      {customer?.pendingRedemptions ?? 0}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <a href="/admin/users" target="_blank" rel="noreferrer" className="text-[10.5px] text-[#1890FF] bg-[#E6F7FF] rounded px-2 py-1 hover:bg-[#B9E6FF]">用户管理</a>
+                  <a href="/admin/withdrawals" target="_blank" rel="noreferrer" className="text-[10.5px] text-[#1890FF] bg-[#E6F7FF] rounded px-2 py-1 hover:bg-[#B9E6FF]">提现审核</a>
+                  <a href="/admin/redemptions" target="_blank" rel="noreferrer" className="text-[10.5px] text-[#1890FF] bg-[#E6F7FF] rounded px-2 py-1 hover:bg-[#B9E6FF]">回兑审核</a>
+                  <a href="/admin/orders" target="_blank" rel="noreferrer" className="text-[10.5px] text-[#1890FF] bg-[#E6F7FF] rounded px-2 py-1 hover:bg-[#B9E6FF]">订单</a>
                 </div>
               </div>
 

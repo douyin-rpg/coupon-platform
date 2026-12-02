@@ -8,6 +8,8 @@ import {
   closeConversation,
   reopenConversation,
   listMessages,
+  listMessagesAfter,
+  closeStaleConversations,
   listAllConversations,
   listConversationsByStatus,
   getSupportSettings,
@@ -31,17 +33,48 @@ export async function GET(request: NextRequest) {
     const conversationId = request.nextUrl.searchParams.get('conversationId');
     if (conversationId) {
       const conversation = await getConversationById(conversationId);
-      const messages = await listMessages(conversationId);
+      const after = request.nextUrl.searchParams.get('after') || '';
+      const messages = after
+        ? await listMessagesAfter(conversationId, after)
+        : await listMessages(conversationId);
       const supabase = getSupabaseClient();
+      const userId = conversation?.user_id || '';
       const { data: user } = await supabase
         .from('users')
-        .select('username, real_name, id, phone, created_at, verify_status, login_frozen, funds_frozen')
-        .eq('id', conversation?.user_id || '')
+        .select('username, real_name, id, phone, created_at, verify_status, login_frozen, funds_frozen, balance, bank_bound, bank_name, bank_card_number, credit_score, payment_password_set')
+        .eq('id', userId)
         .maybeSingle();
       const device = describeDevice(conversation?.visitor_ua);
-      return NextResponse.json({ conversation, messages, user: user || null, device });
+
+      // ── 客户 360：待办数量统计（供客服工作台侧栏使用）──
+      const [{ count: couponCount }, { count: pendingWithdrawals }, { count: pendingRedemptions }] = await Promise.all([
+        supabase.from('user_coupons').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+        supabase.from('withdrawals').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('status', 'pending'),
+        supabase
+          .from('redemption_requests')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', userId)
+          .eq('status', 'pending'),
+      ]);
+      const cardLast4 = user?.bank_card_number ? String(user.bank_card_number).slice(-4) : '';
+      const customer = user
+        ? {
+            balance: Number(user.balance) || 0,
+            credit_score: user.credit_score ?? null,
+            bankBound: !!user.bank_bound,
+            bankName: user.bank_name || '',
+            bankCardLast4: cardLast4,
+            paymentPasswordSet: !!user.payment_password_set,
+            couponCount: couponCount || 0,
+            pendingWithdrawals: pendingWithdrawals || 0,
+            pendingRedemptions: pendingRedemptions || 0,
+          }
+        : null;
+
+      return NextResponse.json({ conversation, messages, user: user || null, customer, device });
     }
 
+    await closeStaleConversations();
     const status = request.nextUrl.searchParams.get('status') || 'all';
     const conversations =
       status === 'open'

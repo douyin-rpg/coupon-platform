@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect } from 'react';
 
 /**
@@ -27,7 +28,7 @@ export default function Error({
         </p>
         <div className="mt-5 flex justify-center gap-2">
           <button onClick={reset} className="dq-btn dq-btn-primary">重新加载</button>
-          <a href="/" className="dq-btn dq-btn-outline">返回首页</a>
+          <Link href="/" className="dq-btn dq-btn-outline">返回首页</Link>
         </div>
         {process.env.NODE_ENV !== 'production' && (
           <pre className="mt-4 max-h-40 overflow-auto rounded-lg bg-[var(--surface-3)] p-3 text-left text-[11px] leading-relaxed text-[var(--ink-4)]">
