@@ -13,6 +13,10 @@ DOMAIN="${DOMAIN:-}"
 EMAIL="${EMAIL:-}"
 SKIP_CERTBOT="${SKIP_CERTBOT:-0}"
 
+# 当前 SSH 端口（部分商家使用随机端口，避免开启 ufw 后把自己锁在门外）
+SSH_PORT="${SSH_PORT:-$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')}"
+SSH_PORT="${SSH_PORT:-22}"
+
 log() { echo -e "\n\033[1;32m[deploy]\033[0m $*"; }
 warn() { echo -e "\033[1;33m[deploy]\033[0m $*"; }
 die() { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
@@ -123,8 +127,11 @@ if [[ "$SKIP_CERTBOT" != "1" ]]; then
   fi
 fi
 
-log "配置防火墙（放行 22/80/443）"
-ufw allow 22/tcp >/dev/null 2>&1 || true
+log "配置防火墙（放行 SSH 端口 $SSH_PORT / 80 / 443）"
+ufw allow "$SSH_PORT"/tcp >/dev/null 2>&1 || true
+if [[ "$SSH_PORT" != "22" ]]; then
+  ufw allow 22/tcp >/dev/null 2>&1 || true
+fi
 ufw allow 80/tcp >/dev/null 2>&1 || true
 ufw allow 443/tcp >/dev/null 2>&1 || true
 ufw --force enable >/dev/null 2>&1 || true
