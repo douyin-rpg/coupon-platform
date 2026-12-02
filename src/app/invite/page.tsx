@@ -192,7 +192,7 @@ export default function InvitePage() {
                   <HeadphoneIcon className="h-3.5 w-3.5" />
                   没有邀请码？联系客服
                 </a>
-                <span>邀请码由管理员发放</span>
+                <span>邀请码在平台给您发送的邀请函内查看</span>
               </div>
             </div>
           </div>
