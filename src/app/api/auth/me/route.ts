@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { verifyAuth } from "@/lib/auth";
 import bcrypt from "bcryptjs";
+import { getUserAvatar } from "@/lib/user-avatar";
 
 export async function GET(request: NextRequest) {
   const userId = await verifyAuth(request);
@@ -24,8 +25,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "用户不存在" }, { status: 404 });
   }
 
+  const avatar = await getUserAvatar(userId);
+
   return NextResponse.json({
     id: user.id,
+    avatar,
     username: user.username,
     realName: user.real_name,
     balance: parseFloat(user.balance) || 0,

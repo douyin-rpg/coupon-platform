@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import UserAvatar from '@/components/user-avatar';
 import Image from 'next/image';
 import { useAuth } from '@/contexts/auth-context';
 import { getBeijingTime, getBeijingMinutes } from '@/lib/utils';
@@ -213,9 +214,7 @@ export default function HomePage() {
               </Link>
               {user ? (
                 <Link href="/profile" className="dq-glass flex items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-white transition-colors hover:bg-white/15">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--brand)] text-[11px] font-semibold text-white">
-                    {user.username.slice(0, 1).toUpperCase()}
-                  </span>
+                  <UserAvatar avatar={user.avatar} username={user.username} size={24} className="ring-white/30" />
                   <span className="max-w-[120px] truncate text-xs">{user.username}</span>
                 </Link>
               ) : (

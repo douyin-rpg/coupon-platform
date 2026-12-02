@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, ReactNode, useCallback 
 
 interface User {
   id: string;
+  avatar: string | null;
   username: string;
   realName: string;
   balance: number;

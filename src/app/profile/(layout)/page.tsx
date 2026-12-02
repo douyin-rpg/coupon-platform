@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/contexts/auth-context';
 import Link from 'next/link';
+import UserAvatar from '@/components/user-avatar';
 import { useState, useEffect } from 'react';
 import RedPacketBanner from '@/components/red-packet-banner';
 import { PageHeader } from '@/components/profile/ui';
@@ -94,9 +95,7 @@ export default function ProfilePage() {
       <section className="dq-card p-5 md:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 items-center gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-xl font-semibold text-[var(--brand)] md:h-16 md:w-16">
-              {initial}
-            </span>
+            <UserAvatar avatar={user.avatar} username={user.username} size={56} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-lg font-semibold text-[var(--ink)]">{user.username}</span>

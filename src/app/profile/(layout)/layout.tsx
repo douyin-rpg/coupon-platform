@@ -3,6 +3,7 @@
 import { useAuth } from '@/contexts/auth-context';
 import Image from 'next/image';
 import Link from 'next/link';
+import UserAvatar from '@/components/user-avatar';
 import { usePathname, useRouter } from 'next/navigation';
 import BottomNav from '@/components/bottom-nav';
 import Footer from '@/components/footer';
@@ -115,7 +116,7 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
   };
 
   const verified = user.verifyStatus === 'verified';
-  const initial = user.username.slice(0, 1).toUpperCase();
+  const initial = user.username.slice(0, 1).toUpperCase(); // eslint-disable-line @typescript-eslint/no-unused-vars
   const subTabs = pathname.startsWith('/profile/finance')
     ? FINANCE_TABS
     : pathname.startsWith('/profile/settings')
@@ -151,9 +152,7 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
 
           <div className="flex items-center gap-2">
             <Link href="/profile" className="hidden items-center gap-2 sm:flex">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[11px] font-semibold text-[var(--brand)]">
-                {initial}
-              </span>
+              <UserAvatar avatar={user.avatar} username={user.username} size={28} />
               <span className="max-w-[120px] truncate text-[13px] text-[var(--ink-2)]">{user.username}</span>
             </Link>
             <button onClick={handleLogout} className="dq-btn dq-btn-ghost dq-btn-sm" title="退出登录">
@@ -171,9 +170,7 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
           <aside className="hidden w-[232px] shrink-0 md:block">
             <div className="dq-card sticky top-[88px] overflow-hidden">
               <div className="flex items-center gap-3 border-b border-[var(--hairline)] px-4 py-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-sm font-semibold text-[var(--brand)]">
-                  {initial}
-                </span>
+                <UserAvatar avatar={user.avatar} username={user.username} size={40} />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-[var(--ink)]">{user.username}</div>
                   <div className="mt-1">

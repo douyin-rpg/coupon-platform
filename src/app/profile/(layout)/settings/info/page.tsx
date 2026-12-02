@@ -1,14 +1,63 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import Link from 'next/link';
+import UserAvatar from '@/components/user-avatar';
 import { AlertIcon, BankIcon, ChevronRightIcon, LockIcon, MapPinIcon, ShieldIcon, StarIcon, UserIcon } from '@/components/icons';
 import { PageHeader, ProfileContent, SectionCard, InfoRow, TipCard, FaqCard, SupportEntry } from '@/components/profile/ui';
 
 export default function SettingsInfoPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const verified = user?.verifyStatus === 'verified';
-  const initial = user?.username ? user.username.charAt(0).toUpperCase() : '-';
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarMsg, setAvatarMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setAvatarMsg({ type: 'error', text: '仅支持 JPG / PNG / WEBP 图片' });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarMsg({ type: 'error', text: '头像不能超过 2MB' });
+      return;
+    }
+    setAvatarUploading(true);
+    setAvatarMsg(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/user/avatar', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || '上传失败');
+      await refreshUser();
+      setAvatarMsg({ type: 'success', text: '头像已更新' });
+    } catch (err) {
+      setAvatarMsg({ type: 'error', text: err instanceof Error ? err.message : '上传失败，请重试' });
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
+  const handleAvatarReset = async () => {
+    if (!confirm('确定恢复默认头像吗？')) return;
+    setAvatarUploading(true);
+    setAvatarMsg(null);
+    try {
+      const res = await fetch('/api/user/avatar', { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      await refreshUser();
+      setAvatarMsg({ type: 'success', text: '已恢复默认头像' });
+    } catch {
+      setAvatarMsg({ type: 'error', text: '操作失败，请重试' });
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
 
   const aside = (
     <>
@@ -58,9 +107,35 @@ export default function SettingsInfoPage() {
         <section className="dq-card relative overflow-hidden p-5 md:p-6">
           <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-[var(--brand-soft)]" />
           <div className="relative flex flex-wrap items-center gap-4">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-xl font-semibold text-white shadow-[0_8px_20px_rgba(25,102,255,0.28)]" style={{ background: 'var(--brand-grad)' }}>
-              {initial}
-            </span>
+            <div className="flex shrink-0 flex-col items-center gap-1.5">
+              <span className="relative">
+                <UserAvatar avatar={user?.avatar} username={user?.username} size={64} />
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={avatarUploading}
+                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[var(--brand)] text-white shadow-sm transition-transform hover:scale-105 disabled:opacity-60"
+                  title="更换头像"
+                  aria-label="更换头像"
+                >
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+              </span>
+              <div className="flex items-center gap-2 text-[11px]">
+                <button type="button" onClick={() => avatarInputRef.current?.click()} disabled={avatarUploading} className="text-[var(--brand)] hover:underline disabled:opacity-60">
+                  {avatarUploading ? '上传中…' : '更换头像'}
+                </button>
+                {user?.avatar && (
+                  <button type="button" onClick={handleAvatarReset} disabled={avatarUploading} className="text-[var(--ink-4)] hover:text-[var(--price)]">
+                    恢复默认
+                  </button>
+                )}
+              </div>
+              <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleAvatarUpload} />
+            </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-lg font-semibold text-[var(--ink)]">{user?.username || '-'}</span>
@@ -84,6 +159,11 @@ export default function SettingsInfoPage() {
               </div>
             </div>
           </div>
+          {avatarMsg && (
+            <p className={`relative mt-3 text-[12px] ${avatarMsg.type === 'success' ? 'text-[#0B7F8C]' : 'text-[var(--price)]'}`}>
+              {avatarMsg.text}
+            </p>
+          )}
         </section>
 
         {/* 基础信息 */}
