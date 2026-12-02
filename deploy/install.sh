@@ -36,7 +36,7 @@ log "开始部署惠抢券（香港服务器）"
 [[ -f "$REPO_ROOT/package.json" ]] || die "请在项目仓库根目录运行本脚本"
 
 if [[ -z "$DOMAIN" && -f "$ENV_FILE" ]]; then
-  DOMAIN="$(grep -E '^SITE_DOMAIN=' "$ENV_FILE" | cut -d= -f2 | tail -1)"
+  DOMAIN="$( (grep -E '^SITE_DOMAIN=' "$ENV_FILE" || true) | cut -d= -f2 | tail -1)"
 fi
 if [[ -z "$DOMAIN" ]]; then
   read -rp "请输入已解析到本服务器的域名（如 huiqiang.example.com）: " DOMAIN
@@ -160,7 +160,7 @@ ufw allow 80/tcp >/dev/null 2>&1 || true
 ufw allow 443/tcp >/dev/null 2>&1 || true
 ufw --force enable >/dev/null 2>&1 || true
 
-ADMIN_SLUG="$(grep -E '^ADMIN_PANEL_SLUG=' "$ENV_FILE" | cut -d= -f2 | tail -1)"
+ADMIN_SLUG="$( (grep -E '^ADMIN_PANEL_SLUG=' "$ENV_FILE" || true) | cut -d= -f2 | tail -1)"
 ADMIN_SLUG="${ADMIN_SLUG:-admin777889}"
 
 cat <<EOF

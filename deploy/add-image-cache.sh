@@ -2,6 +2,7 @@
 # 给已部署的服务器补充/更新 Supabase 图片代理缓存（幂等，可重复执行）
 # 用法：sudo bash deploy/add-image-cache.sh [域名]
 set -Eeuo pipefail
+trap 'echo -e "\n\033[1;31m[error]\033[0m 脚本在第 $LINENO 行执行失败，请截图上面的输出" >&2' ERR
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$DEPLOY_DIR/.env.production"
@@ -14,18 +15,19 @@ die() { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "请用 root 运行：sudo bash deploy/add-image-cache.sh"
 
+log "开始配置 Supabase 图片缓存代理"
 DOMAIN="${1:-${DOMAIN:-}}"
 if [[ -z "$DOMAIN" && -f "$ENV_FILE" ]]; then
-  DOMAIN="$(grep -E '^SITE_DOMAIN=' "$ENV_FILE" | cut -d= -f2 | tail -1)"
+  DOMAIN="$( (grep -E '^SITE_DOMAIN=' "$ENV_FILE" || true) | cut -d= -f2 | tail -1)"
 fi
 if [[ -z "$DOMAIN" && -f "$NGINX_CONF" ]]; then
-  DOMAIN="$(awk '/server_name/ {print $2; exit}' "$NGINX_CONF" | tr -d ';')"
+  DOMAIN="$( (awk '/server_name/ {print $2; exit}' "$NGINX_CONF" 2>/dev/null || true) | tr -d ';')"
 fi
 [[ -n "$DOMAIN" ]] || die "找不到域名，请传参：sudo bash deploy/add-image-cache.sh 你的域名"
 
 SUPABASE_URL=""
 if [[ -f "$ENV_FILE" ]]; then
-  SUPABASE_URL="$(grep -E '^COZE_SUPABASE_URL=' "$ENV_FILE" | cut -d= -f2 | tail -1)"
+  SUPABASE_URL="$( (grep -E '^COZE_SUPABASE_URL=' "$ENV_FILE" || true) | cut -d= -f2 | tail -1)"
 fi
 SUPABASE_HOST="$(echo "$SUPABASE_URL" | sed -E 's#^https?://##; s#/.*$##')"
 [[ -n "$SUPABASE_HOST" ]] || die "环境变量 COZE_SUPABASE_URL 为空"
