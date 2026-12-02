@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { usePagedList, type PagedSortOption } from '@/lib/use-paged-list';
 import AdminListPagination from '@/components/admin/list-pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -45,29 +44,34 @@ export default function AdminWithdrawalsPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const WITHDRAWAL_SORTS: PagedSortOption<Withdrawal>[] = [
-    { key: 'created_at', label: '最新申请', value: (w) => w.created_at },
-    { key: 'amount_desc', label: '金额从高到低', value: (w) => Number(w.amount) || 0 },
-    { key: 'amount_asc', label: '金额从低到高', value: (w) => Number(w.amount) || 0, direction: 'asc' },
+  const pageSize = 50;
+  const WITHDRAWAL_SORTS = [
+    { key: 'created_at', label: '最新申请' },
+    { key: 'amount_desc', label: '金额从高到低' },
+    { key: 'amount_asc', label: '金额从低到高' },
   ];
-  const { paged, page, setPage, pageSize, total, sortKey, setSortKey, sortOptions } = usePagedList<Withdrawal>(withdrawals, {
-    pageSize: 50,
-    sorts: WITHDRAWAL_SORTS,
-    defaultSort: 'created_at',
-  });
+  const sortOptions = WITHDRAWAL_SORTS;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [sortKey, setSortKey] = useState('created_at');
 
   const fetchWithdrawals = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/withdrawals');
+      const sortParam = sortKey.startsWith('amount') ? 'amount' : sortKey;
+      const orderParam = sortKey === 'amount_asc' ? 'asc' : 'desc';
+      const res = await fetch(`/api/admin/withdrawals?page=${page}&pageSize=${pageSize}&sort=${sortParam}&order=${orderParam}`);
       if (res.status === 401) { window.location.href = '/admin'; return; }
       if (res.ok) {
         const data = await res.json();
         setWithdrawals(data.withdrawals || []);
+        setTotal(data.total || 0);
+        setPendingCount(data.pendingCount || 0);
       }
     } catch {
       // ignore
     }
-  }, []);
+  }, [page, sortKey]);
 
   useEffect(() => { fetchWithdrawals(); }, [fetchWithdrawals]);
 
@@ -103,7 +107,6 @@ export default function AdminWithdrawalsPage() {
     }
   };
 
-  const pendingCount = withdrawals.filter(w => w.status === 'pending').length;
   const fmtTime = (t: string) => new Date(t).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   const fmtDate = (t: string) => new Date(t).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -172,7 +175,7 @@ export default function AdminWithdrawalsPage() {
               </tr>
             </thead>
             <tbody>
-              {paged.map((w) => {
+              {withdrawals.map((w) => {
                 const st = STATUS[w.status] || { label: w.status, badge: 'dq-badge-gray' };
                 const amount = toAmount(w);
                 const fee = toFee(w);

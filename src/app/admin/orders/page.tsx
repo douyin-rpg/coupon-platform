@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { usePagedList, type PagedSortOption } from '@/lib/use-paged-list';
 import AdminListPagination from '@/components/admin/list-pagination';
 
 interface Order {
@@ -33,18 +32,33 @@ export default function AdminOrdersPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
+  const pageSize = 50;
+  const ORDER_SORTS = [
+    { key: 'created_at', label: '最新下单' },
+    { key: 'amount_desc', label: '金额从高到低' },
+    { key: 'amount_asc', label: '金额从低到高' },
+  ];
+  const sortOptions = ORDER_SORTS;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [sortKey, setSortKey] = useState('created_at');
+
   const fetchOrders = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/orders');
+      const sortParam = sortKey.startsWith('amount') ? 'payment_amount' : 'created_at';
+      const orderParam = sortKey === 'amount_asc' ? 'asc' : 'desc';
+      const statusParam = filter === 'all' ? '' : `&status=${filter}`;
+      const res = await fetch(`/api/admin/orders?page=${page}&pageSize=${pageSize}&sort=${sortParam}&order=${orderParam}${statusParam}`);
       if (res.status === 401) { window.location.href = '/admin'; return; }
       if (res.ok) {
         const data = await res.json();
         setOrders(data.orders || []);
+        setTotal(data.total || 0);
       }
     } catch {
       // ignore
     }
-  }, []);
+  }, [page, filter, sortKey]);
 
   useEffect(() => {
     fetchOrders();
@@ -57,18 +71,6 @@ export default function AdminOrdersPage() {
     return () => clearInterval(timer);
   }, [autoRefresh, fetchOrders]);
 
-  const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter);
-
-  const ORDER_SORTS: PagedSortOption<Order>[] = [
-    { key: 'created_at', label: '最新下单', value: (o) => o.created_at },
-    { key: 'amount_desc', label: '金额从高到低', value: (o) => Number(o.payment_amount) || 0 },
-    { key: 'amount_asc', label: '金额从低到高', value: (o) => Number(o.payment_amount) || 0, direction: 'asc' },
-  ];
-  const { paged, page, setPage, pageSize, total, sortKey, setSortKey, sortOptions } = usePagedList<Order>(filtered, {
-    pageSize: 50,
-    sorts: ORDER_SORTS,
-    defaultSort: 'created_at',
-  });
 
   const formatTime = (iso: string | null) => {
     if (!iso) return '-';
@@ -80,11 +82,6 @@ export default function AdminOrdersPage() {
     const short = id.replace(/-/g, '').slice(-12).toUpperCase();
     return short.slice(0, 4) + '-' + short.slice(4, 8) + '-' + short.slice(8);
   };
-
-  const statusCounts = orders.reduce((acc, o) => {
-    acc[o.status] = (acc[o.status] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
 
   return (
     <div className="admin-page">
@@ -113,12 +110,12 @@ export default function AdminOrdersPage() {
       <div className="mb-4 flex flex-wrap gap-2">
         <button onClick={() => setFilter('all')}
           className={`dq-btn dq-btn-sm ${filter === 'all' ? 'dq-btn-primary' : 'dq-btn-outline'}`}>
-          全部 ({orders.length})
+          全部
         </button>
         {Object.entries(STATUS_MAP).map(([key, { label }]) => (
           <button key={key} onClick={() => setFilter(key)}
             className={`dq-btn dq-btn-sm ${filter === key ? 'dq-btn-primary' : 'dq-btn-outline'}`}>
-            {label} ({statusCounts[key] || 0})
+            {label}
           </button>
         ))}
       </div>
@@ -141,7 +138,7 @@ export default function AdminOrdersPage() {
         {total === 0 ? (
           <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无订单</div>
         ) : (
-          paged.map((o) => {
+          orders.map((o) => {
             const couponInfo = o.coupons as unknown as { name: string; price: string; image_url: string | null } | null;
             const userInfo = o.users as unknown as { username: string; real_name: string } | null;
             const st = STATUS_MAP[o.status] || { label: o.status, color: 'dq-badge-gray' };

@@ -205,7 +205,7 @@ async function processOne(
   return { ok: true, alreadyProcessed: false, refundAmount, couponName };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const payload = await getAdminUser();
     if (!payload?.isAdmin) {
@@ -213,14 +213,41 @@ export async function GET() {
     }
 
     const client = getSupabaseClient();
-    const { data: requests, error } = await client
+    const { searchParams } = new URL(request.url);
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
+    const pageSize = Math.min(100, Math.max(1, parseInt(searchParams.get('pageSize') || '50')));
+    const status = searchParams.get('status') || '';
+    const idsOnly = searchParams.get('idsOnly') === '1';
+    const sortParam = searchParams.get('sort') || 'created_at';
+    const sort = ['created_at', 'status'].includes(sortParam) ? sortParam : 'created_at';
+    const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc';
+    const from = (page - 1) * pageSize;
+
+    const { count: pendingCount } = await client
       .from('redemption_requests')
-      .select('*, user_coupons(payment_amount, coupons(name, price)), users(username, real_name)')
-      .order('created_at', { ascending: false });
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending');
+
+    if (idsOnly) {
+      const { data: pendingRows, error: idsError } = await client
+        .from('redemption_requests')
+        .select('id')
+        .eq('status', 'pending');
+      if (idsError) throw new Error(`查询回兑申请失败: ${idsError.message}`);
+      return NextResponse.json({ ids: (pendingRows || []).map((r: { id: string }) => r.id), pendingCount: pendingCount || 0 });
+    }
+
+    let query = client
+      .from('redemption_requests')
+      .select('*, user_coupons(payment_amount, coupons(name, price)), users(username, real_name)', { count: 'exact' })
+      .order(sort, { ascending: order === 'asc' })
+      .range(from, from + pageSize - 1);
+    if (status && status !== 'all') query = query.eq('status', status);
+    const { data: requests, error, count } = await query;
 
     if (error) throw new Error(`查询回兑申请失败: ${error.message}`);
 
-    return NextResponse.json({ requests: requests || [] });
+    return NextResponse.json({ requests: requests || [], total: count || 0, page, pageSize, sort, order, pendingCount: pendingCount || 0 });
   } catch (err) {
     console.error('[redemptions] GET 查询失败:', err);
     return NextResponse.json({ error: '查询回兑申请失败' }, { status: 500 });

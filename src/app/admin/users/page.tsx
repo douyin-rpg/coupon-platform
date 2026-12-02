@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { usePagedList, type PagedSortOption } from '@/lib/use-paged-list';
 import AdminListPagination from '@/components/admin/list-pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -49,31 +48,33 @@ export default function AdminUsersPage() {
   const [redPacketAmount, setRedPacketAmount] = useState('');
   const [redPacketNote, setRedPacketNote] = useState('');
 
-  const USER_SORTS: PagedSortOption<User>[] = [
-    { key: 'created_at', label: '最新注册', value: (u) => u.created_at },
-    { key: 'balance_desc', label: '余额从高到低', value: (u) => Number(u.balance) || 0 },
-    { key: 'balance_asc', label: '余额从低到高', value: (u) => Number(u.balance) || 0, direction: 'asc' },
-    { key: 'last_login_at', label: '最近登录', value: (u) => u.last_login_at || '' },
+  const pageSize = 50;
+  const USER_SORTS = [
+    { key: 'created_at', label: '最新注册' },
+    { key: 'balance_desc', label: '余额从高到低' },
+    { key: 'balance_asc', label: '余额从低到高' },
+    { key: 'last_login_at', label: '最近登录' },
   ];
-
-  const { paged, page, setPage, pageSize, total, sortKey, setSortKey, sortOptions } = usePagedList<User>(users, {
-    pageSize: 50,
-    sorts: USER_SORTS,
-    defaultSort: 'created_at',
-  });
+  const sortOptions = USER_SORTS;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [sortKey, setSortKey] = useState('created_at');
 
   const refreshUsers = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/users');
+      const sortParam = sortKey.startsWith('balance') ? 'balance' : sortKey;
+      const orderParam = sortKey === 'balance_asc' ? 'asc' : 'desc';
+      const res = await fetch(`/api/admin/users?page=${page}&pageSize=${pageSize}&sort=${sortParam}&order=${orderParam}`);
       if (res.status === 401) { window.location.href = '/admin'; return; }
       if (res.ok) {
         const data = await res.json();
         setUsers(data.users || []);
+        setTotal(data.total || 0);
       }
     } catch {
       // ignore
     }
-  }, []);
+  }, [page, sortKey]);
 
   useEffect(() => { refreshUsers(); }, [refreshUsers]);
 
@@ -217,7 +218,7 @@ export default function AdminUsersPage() {
               </tr>
             </thead>
             <tbody>
-              {paged.map((u) => (
+              {users.map((u) => (
                 <tr key={u.id} className="transition-colors">
                   <td className="px-3 py-3 text-[13px] font-medium">{u.username}</td>
                   <td className="px-3 py-3 text-[13px] text-gray-600">{u.real_name}</td>

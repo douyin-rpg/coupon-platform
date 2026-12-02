@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { usePagedList, type PagedSortOption } from '@/lib/use-paged-list';
 import AdminListPagination from '@/components/admin/list-pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -32,28 +31,31 @@ export default function AdminRedemptionsPage() {
   const [batchLoading, setBatchLoading] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
-  const REDEMPTION_SORTS: PagedSortOption<RedemptionRequest>[] = [
-    { key: 'created_at', label: '最新申请', value: (r) => r.created_at },
-    { key: 'status', label: '按状态', value: (r) => r.status },
+  const pageSize = 50;
+  const REDEMPTION_SORTS = [
+    { key: 'created_at', label: '最新申请' },
+    { key: 'status', label: '按状态' },
   ];
-  const { paged, page, setPage, pageSize, total, sortKey, setSortKey, sortOptions } = usePagedList<RedemptionRequest>(requests, {
-    pageSize: 50,
-    sorts: REDEMPTION_SORTS,
-    defaultSort: 'created_at',
-  });
+  const sortOptions = REDEMPTION_SORTS;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [sortKey, setSortKey] = useState('created_at');
 
   const fetchRequests = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/redemptions');
+      const res = await fetch(`/api/admin/redemptions?page=${page}&pageSize=${pageSize}&sort=${sortKey}&order=desc`);
       if (res.status === 401) { window.location.href = '/admin'; return; }
       if (res.ok) {
         const data = await res.json();
         setRequests(data.requests || []);
+        setTotal(data.total || 0);
+        setPendingCount(data.pendingCount || 0);
       }
     } catch {
       // ignore
     }
-  }, []);
+  }, [page, sortKey]);
 
   useEffect(() => { fetchRequests(); }, [fetchRequests]);
 
@@ -121,7 +123,6 @@ export default function AdminRedemptionsPage() {
     rejected: { label: '已拒绝', color: 'dq-badge-red' },
   };
 
-  const pendingCount = requests.filter((r) => r.status === 'pending').length;
 
   return (
     <div className="admin-page">
@@ -182,7 +183,7 @@ export default function AdminRedemptionsPage() {
         {total === 0 ? (
           <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无回兑申请</div>
         ) : (
-          paged.map((r) => {
+          requests.map((r) => {
             const couponInfo = r.user_coupons as unknown as { payment_amount: string; coupons: { name: string; price: string } } | null;
             const userInfo = r.users as unknown as { username: string; real_name: string } | null;
             const st = statusMap[r.status] || { label: r.status, color: 'dq-badge-gray' };

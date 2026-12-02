@@ -11,10 +11,18 @@ export async function GET(request: NextRequest) {
 		}
 
 		const supabase = getSupabaseClient();
-		const { data: users, error } = await supabase
+		const { searchParams } = request.nextUrl;
+		const page = Math.max(1, parseInt(searchParams.get("page") || "1"));
+		const pageSize = Math.min(100, Math.max(1, parseInt(searchParams.get("pageSize") || "50")));
+		const sortParam = searchParams.get("sort") || "created_at";
+		const sort = ["created_at", "balance", "last_login_at", "credit_score"].includes(sortParam) ? sortParam : "created_at";
+		const order = searchParams.get("order") === "asc" ? "asc" : "desc";
+		const from = (page - 1) * pageSize;
+		const { data: users, error, count } = await supabase
 			.from("users")
-			.select("id, username, real_name, balance, verify_status, bank_bound, bank_account_name, bank_card_number, bank_name, payment_password_set, credit_score, login_frozen, funds_frozen, register_ip, last_login_ip, last_login_at, is_online, created_at, password_hash, payment_password_hash, id_card, id_card_name, id_card_front, id_card_back")
-			.order("created_at", { ascending: false });
+			.select("id, username, real_name, balance, verify_status, bank_bound, bank_account_name, bank_card_number, bank_name, payment_password_set, credit_score, login_frozen, funds_frozen, register_ip, last_login_ip, last_login_at, is_online, created_at, password_hash, payment_password_hash, id_card, id_card_name, id_card_front, id_card_back", { count: "exact" })
+			.order(sort, { ascending: order === "asc" })
+			.range(from, from + pageSize - 1);
 
 		if (error) {
 			return NextResponse.json({ error: "获取用户列表失败" }, { status: 500 });
@@ -36,7 +44,7 @@ export async function GET(request: NextRequest) {
 			};
 		});
 
-		return NextResponse.json({ users: safeUsers });
+		return NextResponse.json({ users: safeUsers, total: count || 0, page, pageSize, sort, order });
 	} catch (error: unknown) {
 		const message = error instanceof Error ? error.message : "获取用户列表失败";
 		return NextResponse.json({ error: message }, { status: 500 });

@@ -11,16 +11,28 @@ export async function GET(request: NextRequest) {
 		}
 
 		const supabase = getSupabaseClient();
-		const { data: withdrawals, error } = await supabase
+		const { searchParams } = request.nextUrl;
+		const page = Math.max(1, parseInt(searchParams.get("page") || "1"));
+		const pageSize = Math.min(100, Math.max(1, parseInt(searchParams.get("pageSize") || "50")));
+		const sortParam = searchParams.get("sort") || "created_at";
+		const sort = ["created_at", "amount", "status"].includes(sortParam) ? sortParam : "created_at";
+		const order = searchParams.get("order") === "asc" ? "asc" : "desc";
+		const from = (page - 1) * pageSize;
+		const { data: withdrawals, error, count } = await supabase
 			.from("withdrawals")
-			.select("*, users(username, real_name)")
-			.order("created_at", { ascending: false });
+			.select("*, users(username, real_name)", { count: "exact" })
+			.order(sort, { ascending: order === "asc" })
+			.range(from, from + pageSize - 1);
+		const { count: pendingCount } = await supabase
+			.from("withdrawals")
+			.select("id", { count: "exact", head: true })
+			.eq("status", "pending");
 
 		if (error) {
 			return NextResponse.json({ error: "获取提现记录失败" }, { status: 500 });
 		}
 
-		return NextResponse.json({ withdrawals });
+		return NextResponse.json({ withdrawals: withdrawals || [], total: count || 0, page, pageSize, sort, order, pendingCount: pendingCount || 0 });
 	} catch (error: unknown) {
 		const message = error instanceof Error ? error.message : "获取提现记录失败";
 		return NextResponse.json({ error: message }, { status: 500 });
