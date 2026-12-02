@@ -176,6 +176,18 @@ export async function PATCH(request: NextRequest) {
       if (typeof body.avatar === 'string' && body.avatar.length <= 512 * 1024) {
         patch.avatar = body.avatar;
       }
+      if (Array.isArray(body.auto_replies)) {
+        patch.auto_replies = body.auto_replies
+          .map((item: unknown) => {
+            const row = item as { keyword?: unknown; reply?: unknown };
+            return {
+              keyword: typeof row.keyword === 'string' ? row.keyword.trim().slice(0, 80) : '',
+              reply: typeof row.reply === 'string' ? row.reply.trim().slice(0, 800) : '',
+            };
+          })
+          .filter((rule: { keyword: string; reply: string }) => rule.keyword && rule.reply)
+          .slice(0, 30);
+      }
       if (Object.keys(patch).length === 0) {
         return NextResponse.json({ error: '参数不完整' }, { status: 400 });
       }

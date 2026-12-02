@@ -29,7 +29,8 @@ import {
   saveSoundPrefs,
   flashTitle,
 } from '@/lib/sound';
-import type { ChatConversation, ChatMessage, SupportSettings } from '@/lib/support';
+import type { AutoReplyRule, ChatConversation, ChatMessage, SupportSettings } from '@/lib/support';
+import { DEFAULT_AUTO_REPLIES } from '@/lib/support';
 
 interface ConversationItem extends ChatConversation {
   users?: { username: string; real_name: string } | null;
@@ -79,6 +80,7 @@ const DEFAULT_SETTINGS: SupportSettings = {
   work_end: '23:00',
   auto_greeting: '',
   avatar: '',
+  auto_replies: DEFAULT_AUTO_REPLIES,
 };
 
 const STATUS_META: Record<string, { text: string; dot: string; label: string }> = {
@@ -150,6 +152,7 @@ export default function KefuWorkbenchPage() {
   const [workStart, setWorkStart] = useState('09:00');
   const [workEnd, setWorkEnd] = useState('23:00');
   const [greeting, setGreeting] = useState('');
+  const [autoReplies, setAutoReplies] = useState<AutoReplyRule[]>(DEFAULT_AUTO_REPLIES);
 
   // ── 话术库 ──
   const [quickReplies, setQuickReplies] = useState<QuickReply[]>([]);
@@ -259,6 +262,13 @@ export default function KefuWorkbenchPage() {
     [loadMessages],
   );
 
+  // 打开设置弹窗时同步自动回复规则（避免覆盖正在编辑的内容）
+  useEffect(() => {
+    if (showSettings) {
+      setAutoReplies(settings.auto_replies?.length ? settings.auto_replies : DEFAULT_AUTO_REPLIES);
+    }
+  }, [showSettings, settings.auto_replies]);
+
   // 更新客服状态
   const updateOnline = async (online: 'online' | 'busy' | 'offline') => {
     setSettings(prev => ({ ...prev, online }));
@@ -284,6 +294,7 @@ export default function KefuWorkbenchPage() {
           work_start: workStart,
           work_end: workEnd,
           auto_greeting: greeting,
+          auto_replies: autoReplies,
         }),
       });
       if (res.ok) {
@@ -843,7 +854,7 @@ export default function KefuWorkbenchPage() {
           className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm"
           onClick={() => setShowSettings(false)}
         >
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[88vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
               <h3 className="font-bold text-gray-800 text-[15px]">客服工作设置</h3>
               <button onClick={() => setShowSettings(false)} className="text-gray-400 hover:text-gray-600">
@@ -908,6 +919,51 @@ export default function KefuWorkbenchPage() {
                   />
                 </div>
               </div>
+              <div className="rounded-lg border border-gray-100 bg-gray-50/50 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs text-gray-500">常见问题自动回复</label>
+                  <button
+                    type="button"
+                    onClick={() => setAutoReplies(prev => [...prev, { keyword: '', reply: '' }])}
+                    className="text-[11px] text-[#1890FF] hover:underline"
+                  >
+                    + 添加一条
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {autoReplies.map((rule, idx) => (
+                    <div key={idx} className="rounded-lg border border-gray-100 bg-white p-2">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          value={rule.keyword}
+                          onChange={e => setAutoReplies(prev => prev.map((r, i) => (i === idx ? { ...r, keyword: e.target.value } : r)))}
+                          placeholder="关键词，逗号分隔：抢券,失败"
+                          className="flex-1 border border-gray-100 rounded-md px-2 py-1.5 text-[11.5px] outline-none focus:border-[#1890FF]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setAutoReplies(prev => prev.filter((_, i) => i !== idx))}
+                          className="text-gray-300 hover:text-[#FE2C55] px-1"
+                          title="删除"
+                        >
+                          <XIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <textarea
+                        value={rule.reply}
+                        onChange={e => setAutoReplies(prev => prev.map((r, i) => (i === idx ? { ...r, reply: e.target.value } : r)))}
+                        rows={2}
+                        placeholder="命中关键词时自动回复的内容"
+                        className="mt-1.5 w-full resize-none border border-gray-100 rounded-md px-2 py-1.5 text-[11.5px] outline-none focus:border-[#1890FF]"
+                      />
+                    </div>
+                  ))}
+                  {autoReplies.length === 0 && (
+                    <p className="text-[11px] text-gray-300">暂无规则，用户消息将不会自动回复</p>
+                  )}
+                </div>
+                <p className="text-[10px] text-gray-300 mt-1.5">关键词命中任意一个即自动回复一次；留空的关键词/回复会被忽略</p>
+              </div>
               <div>
                 <label className="text-xs text-gray-500 block mb-1.5">自动欢迎语</label>
                 <textarea
@@ -937,9 +993,9 @@ export default function KefuWorkbenchPage() {
       )}
 
       {/* ═══ 工作台（垂直图标栏 + 左功能面板 + 聊天区 + 右客户信息）═══ */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* ── 最左：垂直图标栏（CRMChat 风格）── */}
-        <aside className="hidden sm:flex w-[52px] flex-shrink-0 flex-col items-center bg-gradient-to-b from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-r border-white/5 py-2.5 z-10">
+        <aside className="hidden sm:flex min-h-0 w-[52px] flex-shrink-0 flex-col items-center bg-gradient-to-b from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-r border-white/5 py-2.5 z-10">
           {/* 客服头像（可上传，绿点在线） */}
           <button
             onClick={() => avatarInputRef.current?.click()}
@@ -1032,7 +1088,7 @@ export default function KefuWorkbenchPage() {
         </aside>
 
         {/* ── 左功能面板：会话列表 / 快捷话术库 ── */}
-        <aside className={`${activeId ? 'hidden sm:flex' : 'flex'} w-full sm:w-72 lg:w-80 flex-shrink-0 flex-col bg-white border-r border-gray-100`}>
+        <aside className={`${activeId ? 'hidden sm:flex' : 'flex'} min-h-0 w-full sm:w-72 lg:w-80 flex-shrink-0 flex-col bg-white border-r border-gray-100`}>
           {leftPanel === 'quickreplies' ? (
             <>
               {/* ═══ 快捷话术库面板 ═══ */}
@@ -1240,7 +1296,7 @@ export default function KefuWorkbenchPage() {
         </aside>
 
         {/* ── 中：聊天区 ── */}
-        <main className={`${activeId ? 'flex' : 'hidden sm:flex'} flex-1 flex-col min-w-0 bg-[#F5F7FA]`}>
+        <main className={`${activeId ? 'flex' : 'hidden sm:flex'} min-h-0 flex-1 flex-col min-w-0 bg-[#F5F7FA]`}>
           {/* 会话头 */}
           {activeId ? (
             <div className="h-14 flex-shrink-0 flex items-center justify-between px-3 sm:px-5 bg-white border-b border-gray-100">
@@ -1436,7 +1492,7 @@ export default function KefuWorkbenchPage() {
         </main>
 
         {/* ── 右：客户信息面板 ── */}
-        <aside className="w-72 xl:w-80 flex-shrink-0 flex flex-col bg-white border-l border-gray-100 hidden md:flex">
+        <aside className="w-72 xl:w-80 min-h-0 flex-shrink-0 flex-col overflow-y-auto bg-white border-l border-gray-100 hidden md:flex">
           {activeId && activeConv ? (
             <>
               {/* 客户档案 */}

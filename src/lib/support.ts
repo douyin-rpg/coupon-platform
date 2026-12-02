@@ -31,6 +31,13 @@ export interface ChatMessage {
   image_url?: string | null;
 }
 
+export interface AutoReplyRule {
+  /** 关键词（多个用逗号分隔，命中任意一个即触发） */
+  keyword: string;
+  /** 自动回复内容 */
+  reply: string;
+}
+
 export interface SupportSettings {
   online: 'online' | 'busy' | 'offline';
   work_start: string;
@@ -38,7 +45,37 @@ export interface SupportSettings {
   auto_greeting: string;
   /** 客服头像（dataURL，可上传更换） */
   avatar: string;
+  /** 常见问题自动回复规则（可在客服工作台设置里修改） */
+  auto_replies: AutoReplyRule[];
 }
+
+export const DEFAULT_AUTO_REPLIES: AutoReplyRule[] = [
+  {
+    keyword: '抢券,抢不到,抢购失败,没抢到,库存',
+    reply:
+      '抢券失败常见原因：①未到本券场次时间 ②余额不足以支付 ③库存已抢完 ④未完成实名认证。\n请在券详情页核对场次与余额；如果确认都没问题，把券名发给我，我帮您查。',
+  },
+  {
+    keyword: '回兑,回收,退款,返款,回兑进度',
+    reply:
+      '回兑提交后会进入人工审核，审核通过返还支付金额并额外奖励 5%，一般 1 个工作日内处理，可在【个人中心-快捷回兑】查看进度。\n如果超过 1 个工作日仍未处理，请把券名和申请时间发我。',
+  },
+  {
+    keyword: '提现,到账,手续费,打款',
+    reply:
+      '提现申请提交后进入审核，审核通过后 1-3 个工作日到账；平台收取 1% 手续费，可在【个人中心-提现记录】查看进度。\n如需加急，请提供提现申请时间。',
+  },
+  {
+    keyword: '绑卡,银行卡,收款账户,卡号',
+    reply:
+      '在【个人中心-设置-收款账户】输入卡号会自动识别银行，填写持卡人姓名和 6 位支付密码即可绑定。\n如需更换已绑定的银行卡，请联系在线客服处理。',
+  },
+  {
+    keyword: '实名,认证,身份证',
+    reply:
+      '在【个人中心-设置-实名认证】上传身份证正反面并填写真实姓名即可提交，审核一般 1 个工作日内完成。\n认证通过后才能抢券和绑定收款账户。',
+  },
+];
 
 const DEFAULT_SETTINGS: SupportSettings = {
   online: 'online',
@@ -46,7 +83,29 @@ const DEFAULT_SETTINGS: SupportSettings = {
   work_end: '23:00',
   auto_greeting: '您好，欢迎来到惠抢券在线客服～请描述您遇到的问题，如：抢券失败、回兑进度、提现到账、账户绑定等，我们会尽快为您解答。',
   avatar: '',
+  auto_replies: DEFAULT_AUTO_REPLIES,
 };
+
+function parseAutoReplies(raw: string | undefined): AutoReplyRule[] {
+  if (!raw) return DEFAULT_AUTO_REPLIES;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return DEFAULT_AUTO_REPLIES;
+    const rules = parsed
+      .map((item: unknown) => {
+        const row = item as { keyword?: unknown; reply?: unknown };
+        return {
+          keyword: typeof row.keyword === 'string' ? row.keyword.trim() : '',
+          reply: typeof row.reply === 'string' ? row.reply.trim() : '',
+        };
+      })
+      .filter((rule) => rule.keyword && rule.reply)
+      .slice(0, 30);
+    return rules.length ? rules : DEFAULT_AUTO_REPLIES;
+  } catch {
+    return DEFAULT_AUTO_REPLIES;
+  }
+}
 
 /** 从请求中解析访客 IP（优先 x-forwarded-for，其次真实 IP 头） */
 export function getClientIp(request: NextRequest): string {
@@ -333,6 +392,7 @@ export async function getSupportSettings(): Promise<SupportSettings> {
     work_end: map['support_work_end'] || DEFAULT_SETTINGS.work_end,
     auto_greeting: map['support_auto_greeting'] || DEFAULT_SETTINGS.auto_greeting,
     avatar: map['support_avatar'] || '',
+    auto_replies: parseAutoReplies(map['support_auto_replies']),
   };
 }
 
@@ -346,6 +406,9 @@ export async function updateSupportSettings(
   if (patch.work_end !== undefined) entries.push(['support_work_end', patch.work_end]);
   if (patch.auto_greeting !== undefined) entries.push(['support_auto_greeting', patch.auto_greeting]);
   if (patch.avatar !== undefined) entries.push(['support_avatar', patch.avatar]);
+  if (patch.auto_replies !== undefined) {
+    entries.push(['support_auto_replies', JSON.stringify(patch.auto_replies.slice(0, 30))]);
+  }
 
   for (const [key, value] of entries) {
     if (value === '') {
@@ -500,40 +563,22 @@ export async function closeStaleConversations(userId?: string): Promise<void> {
 }
 
 // ─── 关键词自动回复（常见问题） ────────────────────
-const AUTO_REPLIES: { test: RegExp; reply: string }[] = [
-  {
-    test: /抢券|抢不到|抢购失败|没抢到|库存/,
-    reply:
-      '抢券失败常见原因：①未到本券场次时间 ②余额不足以支付 ③库存已抢完 ④未完成实名认证。\n请在券详情页核对场次与余额；如果确认都没问题，把券名发给我，我帮您查。',
-  },
-  {
-    test: /回兑|回收|退款|返款|回兑进度/,
-    reply:
-      '回兑提交后会进入人工审核，审核通过返还支付金额并额外奖励 5%，一般 1 个工作日内处理，可在【个人中心-快捷回兑】查看进度。\n如果超过 1 个工作日仍未处理，请把券名和申请时间发我。',
-  },
-  {
-    test: /提现|到账|手续费|打款/,
-    reply:
-      '提现申请提交后进入审核，审核通过后 1-3 个工作日到账；平台收取 1% 手续费，可在【个人中心-提现记录】查看进度。\n如需加急，请提供提现申请时间。',
-  },
-  {
-    test: /绑卡|银行卡|收款账户|卡号/,
-    reply:
-      '在【个人中心-设置-收款账户】输入卡号会自动识别银行，填写持卡人姓名和 6 位支付密码即可绑定。\n如需更换已绑定的银行卡，请联系在线客服处理。',
-  },
-  {
-    test: /实名|认证|身份证/,
-    reply:
-      '在【个人中心-设置-实名认证】上传身份证正反面并填写真实姓名即可提交，审核一般 1 个工作日内完成。\n认证通过后才能抢券和绑定收款账户。',
-  },
-];
+
 
 /** 命中常见问题关键词时自动回复一次（同一会话同一回复不重复） */
 export async function maybeAutoReply(
   conversationId: string,
   userContent: string,
 ): Promise<ChatMessage | null> {
-  const hit = AUTO_REPLIES.find((item) => item.test.test(userContent));
+  const settings = await getSupportSettings();
+  const rules = settings.auto_replies.length ? settings.auto_replies : DEFAULT_AUTO_REPLIES;
+  const hit = rules.find((rule) =>
+    rule.keyword
+      .split(/[,，、\s]+/)
+      .map((k) => k.trim())
+      .filter(Boolean)
+      .some((k) => userContent.includes(k)),
+  );
   if (!hit) return null;
   const supabase = getSupabaseAdminClient();
   const { data: exists } = await supabase

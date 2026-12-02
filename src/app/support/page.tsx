@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS: SupportSettings = {
   work_end: '23:00',
   auto_greeting: '',
   avatar: '',
+  auto_replies: [],
 };
 
 const FAQ_LIST = [
@@ -537,6 +538,13 @@ export default function SupportPage() {
     return `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
   };
 
+  const configuredFaq = (settings.auto_replies || [])
+    .map((rule) => rule.keyword.split(/[,，、\s]+/).map((k) => k.trim()).filter(Boolean)[0])
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((keyword, idx) => ({ q: `${keyword}怎么办？`, icon: FAQ_LIST[idx]?.icon || '💬' }));
+  const faqList = configuredFaq.length ? configuredFaq : FAQ_LIST;
+
   const isClosed = conversation?.status === 'closed';
   const offlineNow = settings.online === 'offline' || !isWorkTime(settings);
   const statusText =
@@ -643,7 +651,7 @@ export default function SupportPage() {
 
           {/* FAQ 快捷入口 */}
           <div className="flex flex-wrap justify-center gap-2">
-            {FAQ_LIST.map((faq) => (
+            {faqList.map((faq) => (
               <button
                 key={faq.q}
                 onClick={() => {
