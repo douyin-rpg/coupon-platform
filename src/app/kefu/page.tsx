@@ -159,7 +159,15 @@ export default function KefuWorkbenchPage() {
   const [newReplyContent, setNewReplyContent] = useState('');
 
   // ── 左侧图标栏功能面板切换 ──
-  const [leftPanel, setLeftPanel] = useState<'conversations' | 'quickreplies'>('conversations');
+  const [leftPanel, setLeftPanel] = useState<'conversations' | 'quickreplies' | 'visitors' | 'history' | 'notifications'>('conversations');
+
+  // ── 消息记录 / 系统通知 / 数据统计 ──
+  const [historyKeyword, setHistoryKeyword] = useState('');
+  const [historyResults, setHistoryResults] = useState<{ id: string; conversationId: string; sender: string; content: string; createdAt: string; userName: string }[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [notifications, setNotifications] = useState<{ id: string; type: string; title: string; content: string; is_read: boolean; created_at: string }[]>([]);
+  const [notifUnread, setNotifUnread] = useState(0);
+  const [showStats, setShowStats] = useState(false);
 
   // refs
   const connRef = useRef<WsConnection | null>(null);
@@ -268,6 +276,48 @@ export default function KefuWorkbenchPage() {
       setAutoReplies(settings.auto_replies?.length ? settings.auto_replies : DEFAULT_AUTO_REPLIES);
     }
   }, [showSettings, settings.auto_replies]);
+
+  const fetchHistory = useCallback(async (keyword: string) => {
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/admin/support/history?keyword=${encodeURIComponent(keyword)}&limit=50`);
+      if (res.ok) {
+        const data = await res.json();
+        setHistoryResults(data.messages || []);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/notifications?limit=50');
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications || []);
+        setNotifUnread(data.unreadCount || 0);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const markNotificationsRead = async () => {
+    try {
+      await fetch('/api/admin/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true }),
+      });
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      setNotifUnread(0);
+    } catch {
+      // ignore
+    }
+  };
 
   // 更新客服状态
   const updateOnline = async (online: 'online' | 'busy' | 'offline') => {
@@ -591,6 +641,7 @@ export default function KefuWorkbenchPage() {
   useEffect(() => {
     fetchConversations();
     fetchQuickReplies();
+    fetchNotifications();
     const prefs = getSoundPrefs();
     setSoundOn(prefs.enabled);
     soundOnRef.current = prefs.enabled;
@@ -992,6 +1043,42 @@ export default function KefuWorkbenchPage() {
         </div>
       )}
 
+      {showStats && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setShowStats(false)}
+        >
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="mb-5 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-[15px] font-bold text-gray-800">
+                <ChartIcon className="h-4 w-4 text-[#1890FF]" /> 数据统计
+              </h3>
+              <button onClick={() => setShowStats(false)} className="text-gray-400 hover:text-gray-600">
+                <XIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {[
+                { label: '总会话', value: conversations.length, color: 'text-gray-800' },
+                { label: '进行中', value: conversations.filter(c => c.status === 'open').length, color: 'text-emerald-600' },
+                { label: '已结束', value: conversations.filter(c => c.status === 'closed').length, color: 'text-gray-400' },
+                { label: '待回复', value: conversations.filter(c => c.status === 'open' && (c.unread_admin || 0) > 0).length, color: 'text-[#FE2C55]' },
+                { label: '超时未回', value: conversations.filter(c => c.status === 'open' && (c.unread_admin || 0) > 0 && c.last_message_at && Date.now() - new Date(c.last_message_at).getTime() > 5 * 60 * 1000).length, color: 'text-amber-500' },
+                { label: '今日新会话', value: conversations.filter(c => new Date(c.created_at).toDateString() === new Date().toDateString()).length, color: 'text-[#1890FF]' },
+              ].map(item => (
+                <div key={item.label} className="rounded-xl border border-gray-100 bg-gray-50/60 p-3 text-center">
+                  <p className={`text-[20px] font-bold ${item.color}`}>{item.value}</p>
+                  <p className="mt-0.5 text-[10.5px] text-gray-400">{item.label}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-[10.5px] leading-relaxed text-gray-300">
+              统计基于当前加载的会话列表；实时数据会随 2 秒轮询自动刷新。
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* ═══ 工作台（垂直图标栏 + 左功能面板 + 聊天区 + 右客户信息）═══ */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* ── 最左：垂直图标栏（CRMChat 风格）── */}
@@ -1037,20 +1124,37 @@ export default function KefuWorkbenchPage() {
             </button>
             {/* 访客监控 */}
             <button
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all"
-              title="访客监控"
+              onClick={() => setLeftPanel('visitors')}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all relative ${
+                leftPanel === 'visitors'
+                  ? 'bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] text-white shadow-lg shadow-[#7B61FF]/30'
+                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+              }`}
+              title="访客监控（当前在线/最近会话）"
             >
               <EarthIcon className="w-5 h-5" />
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-white text-[9px] font-bold flex items-center justify-center">
+                {conversations.filter(c => c.status === 'open').length}
+              </span>
             </button>
-            {/* 消息 */}
+            {/* 消息记录 */}
             <button
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all relative"
-              title="消息记录"
+              onClick={() => {
+                setLeftPanel('history');
+                if (!historyResults.length) void fetchHistory('');
+              }}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all relative ${
+                leftPanel === 'history'
+                  ? 'bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] text-white shadow-lg shadow-[#7B61FF]/30'
+                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+              }`}
+              title="消息记录（跨会话搜索）"
             >
               <ChatIcon className="w-5 h-5" />
             </button>
             {/* 数据统计 */}
             <button
+              onClick={() => setShowStats(true)}
               className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all"
               title="数据统计"
             >
@@ -1070,10 +1174,23 @@ export default function KefuWorkbenchPage() {
             </button>
             {/* 系统通知 */}
             <button
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all"
+              onClick={() => {
+                setLeftPanel('notifications');
+                void fetchNotifications();
+              }}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all relative ${
+                leftPanel === 'notifications'
+                  ? 'bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] text-white shadow-lg shadow-[#7B61FF]/30'
+                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+              }`}
               title="系统通知"
             >
               <BellIcon className="w-5 h-5" />
+              {notifUnread > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#FE2C55] text-white text-[9px] font-bold flex items-center justify-center">
+                  {notifUnread > 99 ? '99+' : notifUnread}
+                </span>
+              )}
             </button>
           </div>
 
@@ -1153,6 +1270,137 @@ export default function KefuWorkbenchPage() {
                     <PlusIcon className="w-3 h-3" /> 保存
                   </button>
                 </div>
+              </div>
+            </>
+          ) : leftPanel === 'visitors' ? (
+            <>
+              <div className="px-4 pt-4 pb-3 border-b border-gray-100 flex items-center justify-between">
+                <h2 className="text-[13px] font-bold text-gray-800 flex items-center gap-1.5">
+                  <EarthIcon className="w-4 h-4 text-[#1890FF]" /> 访客监控
+                </h2>
+                <span className="text-[10px] text-gray-300">
+                  {conversations.filter(c => c.status === 'open').length} 个在线会话
+                </span>
+              </div>
+              <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                {conversations
+                  .filter(c => c.status === 'open')
+                  .sort((a, b) => (b.last_message_at || '').localeCompare(a.last_message_at || ''))
+                  .map(conv => {
+                    const name = conv.users?.real_name || conv.users?.username || '访客';
+                    const ms = conv.last_message_at ? Date.now() - new Date(conv.last_message_at).getTime() : Infinity;
+                    const online = ms < 5 * 60 * 1000;
+                    return (
+                      <button
+                        key={conv.id}
+                        onClick={() => selectConversation(conv.id)}
+                        className={`w-full text-left rounded-xl border p-3 transition-colors ${
+                          activeId === conv.id ? 'border-[#1890FF]/40 bg-[#F0F8FF]' : 'border-gray-100 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12.5px] font-medium text-gray-800 truncate">{name}</span>
+                          <span className={`text-[9px] px-1.5 py-px rounded-full ${online ? 'text-emerald-600 bg-emerald-50' : 'text-gray-400 bg-gray-100'}`}>
+                            {online ? '在线' : '离线'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[10.5px] text-gray-400 truncate">
+                          {conv.visitor_ip || 'IP 未知'} · {(conv.visitor_ua || '').slice(0, 42) || '未知设备'}
+                        </p>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-gray-300">
+                          <span className="truncate max-w-[170px]">{conv.last_message || '暂无消息'}</span>
+                          <span className="flex-shrink-0">{conv.last_message_at ? formatTime(conv.last_message_at) : ''}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                {conversations.filter(c => c.status === 'open').length === 0 && (
+                  <p className="py-10 text-center text-[11.5px] text-gray-300">当前没有在线访客</p>
+                )}
+              </div>
+            </>
+          ) : leftPanel === 'history' ? (
+            <>
+              <div className="px-4 pt-4 pb-3 border-b border-gray-100 flex items-center justify-between">
+                <h2 className="text-[13px] font-bold text-gray-800 flex items-center gap-1.5">
+                  <ChatIcon className="w-4 h-4 text-[#1890FF]" /> 消息记录
+                </h2>
+                <span className="text-[10px] text-gray-300">{historyResults.length} 条</span>
+              </div>
+              <div className="px-3 py-2.5 border-b border-gray-100">
+                <div className="flex items-center gap-1.5">
+                  <div className="flex flex-1 items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-2.5 py-1.5 focus-within:border-[#1890FF]/50 focus-within:bg-white">
+                    <SearchIcon className="w-3.5 h-3.5 text-gray-300" />
+                    <input
+                      value={historyKeyword}
+                      onChange={e => setHistoryKeyword(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') void fetchHistory(historyKeyword);
+                      }}
+                      placeholder="搜索聊天内容"
+                      className="flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-gray-300"
+                    />
+                  </div>
+                  <button
+                    onClick={() => void fetchHistory(historyKeyword)}
+                    className="rounded-lg bg-[#1890FF] px-2.5 py-1.5 text-[11px] text-white hover:bg-[#0f7ae5]"
+                  >
+                    搜索
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                {historyLoading && <p className="py-8 text-center text-[11.5px] text-gray-300">搜索中…</p>}
+                {!historyLoading && historyResults.length === 0 && (
+                  <p className="py-10 text-center text-[11.5px] text-gray-300">没有匹配的消息</p>
+                )}
+                {historyResults.map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      selectConversation(item.conversationId);
+                      setLeftPanel('conversations');
+                    }}
+                    className="w-full border-b border-gray-50 px-4 py-2.5 text-left hover:bg-gray-50"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-gray-600 truncate">{item.userName}</span>
+                      <span className="text-[9.5px] text-gray-300 flex-shrink-0">{formatTime(item.createdAt)}</span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11.5px] text-gray-500">
+                      <span className={`mr-1 text-[10px] ${item.sender === 'admin' ? 'text-[#1890FF]' : 'text-emerald-600'}`}>
+                        {item.sender === 'admin' ? '[客服]' : '[用户]'}
+                      </span>
+                      {item.content}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : leftPanel === 'notifications' ? (
+            <>
+              <div className="px-4 pt-4 pb-3 border-b border-gray-100 flex items-center justify-between">
+                <h2 className="text-[13px] font-bold text-gray-800 flex items-center gap-1.5">
+                  <BellIcon className="w-4 h-4 text-[#1890FF]" /> 系统通知
+                </h2>
+                <button onClick={() => void markNotificationsRead()} className="text-[10.5px] text-[#1890FF] hover:underline">
+                  全部已读
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                {notifications.length === 0 && (
+                  <p className="py-10 text-center text-[11.5px] text-gray-300">暂无系统通知</p>
+                )}
+                {notifications.map(n => (
+                  <div key={n.id} className={`border-b border-gray-50 px-4 py-3 ${n.is_read ? '' : 'bg-[#F0F8FF]/60'}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-medium text-gray-700 truncate">{n.title}</span>
+                      {!n.is_read && <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#FE2C55]" />}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500 line-clamp-3">{n.content}</p>
+                    <p className="mt-1 text-[9.5px] text-gray-300">{formatTime(n.created_at)}</p>
+                  </div>
+                ))}
               </div>
             </>
           ) : (
