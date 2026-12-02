@@ -3,6 +3,7 @@
 # 用法：sudo bash deploy/install.sh
 # 可选环境变量：DOMAIN=xxx.com EMAIL=you@example.com SKIP_CERTBOT=1
 set -Eeuo pipefail
+trap 'echo -e "\n\033[1;31m[error]\033[0m 部署脚本在第 $LINENO 行执行失败，请截图上面的输出" >&2' ERR
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEPLOY_DIR="$REPO_ROOT/deploy"
@@ -13,13 +14,23 @@ DOMAIN="${DOMAIN:-}"
 EMAIL="${EMAIL:-}"
 SKIP_CERTBOT="${SKIP_CERTBOT:-0}"
 
-# 当前 SSH 端口（部分商家使用随机端口，避免开启 ufw 后把自己锁在门外）
-SSH_PORT="${SSH_PORT:-$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')}"
-SSH_PORT="${SSH_PORT:-22}"
-
 log() { echo -e "\n\033[1;32m[deploy]\033[0m $*"; }
 warn() { echo -e "\033[1;33m[deploy]\033[0m $*"; }
 die() { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
+
+# 当前 SSH 端口（部分商家使用随机端口，避免开启 ufw 后把自己锁在门外）
+# 注意：sshd -T 在部分系统可能失败，这里必须容错，不能让它中断整个脚本
+detect_ssh_port() {
+  local p=""
+  p="$( (sshd -T 2>/dev/null || true) | awk '/^port /{print $2; exit}' )" || true
+  if [[ -z "$p" ]]; then
+    p="$( (ss -lntp 2>/dev/null || true) | awk '/sshd/ {print $4; exit}' | sed 's/.*://' )" || true
+  fi
+  echo "${p:-22}"
+}
+SSH_PORT="${SSH_PORT:-$(detect_ssh_port)}"
+
+log "开始部署惠抢券（香港服务器）"
 
 [[ $EUID -eq 0 ]] || die "请用 root 运行：sudo bash deploy/install.sh"
 [[ -f "$REPO_ROOT/package.json" ]] || die "请在项目仓库根目录运行本脚本"
