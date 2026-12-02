@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
 
 
   images: {
+    // 图片由 Nginx 的 /supa-img/ 反向代理 + 磁盘缓存直接提供，
+    // 关闭 Next 图片优化，避免容器内部访问 /supa-img/ 失败导致 400。
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',
