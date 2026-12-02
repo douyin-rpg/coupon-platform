@@ -74,35 +74,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '优惠券库存不足' }, { status: 400 });
     }
 
-    // 3. 场次校验：优先校验「本券所属场次」，避免跨场次抢券
+    // 3. 场次校验：场次是全局时间窗口，券可在任意开放场次抢购
     const currentMinutes = getBeijingMinutes();
     let activeSessionName: string | null = null;
-    if (coupon.session_id) {
-      const { data: session, error: sessionError } = await client
-        .from('grab_sessions')
-        .select('name, start_time, end_time, is_active')
-        .eq('id', coupon.session_id)
-        .maybeSingle();
-      if (sessionError) throw new Error(`查询场次失败: ${sessionError.message}`);
-      if (!isSessionActive(session, currentMinutes)) {
-        return NextResponse.json(
-          { error: session ? `本券场次未开放（${session.start_time}-${session.end_time}）` : '本券未绑定有效场次' },
-          { status: 400 }
-        );
-      }
-      activeSessionName = session!.name;
-    } else {
-      const { data: sessions, error: sessionsError } = await client
-        .from('grab_sessions')
-        .select('name, start_time, end_time, is_active')
-        .eq('is_active', true);
-      if (sessionsError) throw new Error(`查询场次失败: ${sessionsError.message}`);
-      const active = (sessions ?? []).find((s) => isSessionActive(s, currentMinutes));
-      if (!active) {
-        return NextResponse.json({ error: '当前不在抢券时间内，请在活动时间段内抢购' }, { status: 400 });
-      }
-      activeSessionName = active.name;
+    const { data: sessions, error: sessionsError } = await client
+      .from('grab_sessions')
+      .select('name, start_time, end_time, is_active')
+      .eq('is_active', true);
+    if (sessionsError) throw new Error(`查询场次失败: ${sessionsError.message}`);
+    const activeSession = (sessions ?? []).find((s) => isSessionActive(s, currentMinutes));
+    if (!activeSession) {
+      const upcoming = (sessions ?? [])
+        .map((s) => s.start_time)
+        .sort()
+        .join(' / ');
+      return NextResponse.json(
+        { error: `当前不在抢券时间内，开放场次：${upcoming || '暂未配置'}` },
+        { status: 400 }
+      );
     }
+    activeSessionName = activeSession.name;
 
     // 4. 余额校验（支持一次抢多张，余额充足即可）
     const userBalance = parseFloat(user.balance || '0');

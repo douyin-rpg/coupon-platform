@@ -89,16 +89,23 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
   }, []);
 
   const minutes = getBeijingMinutes(new Date(now));
-  const couponSession = sessions.find((s) => s.id === coupon?.session_id);
-  const sessionState = getSessionState(couponSession, minutes);
-  const activeSession = sessions.find((s) => getSessionState(s, minutes) === 'active');
-  const nextSession = sessions.find((s) => getSessionState(s, minutes) === 'upcoming');
+  const sortedSessions = [...sessions].sort((a, b) => a.start_time.localeCompare(b.start_time));
+  const couponSession = sortedSessions.find((s) => s.id === coupon?.session_id);
+  const activeSession = sortedSessions.find((s) => getSessionState(s, minutes) === 'active');
+  const nextSession = sortedSessions.find((s) => getSessionState(s, minutes) === 'upcoming');
 
-  /** 场次倒计时（到本券场次开始/结束） */
+  /**
+   * 场次是全局时间窗口：只要当前有开放场次，券即可抢购；
+   * 没有开放场次时，按「下一场」显示即将开始，否则已结束。
+   */
+  const displaySession = activeSession || nextSession || null;
+  const sessionState: SessionState = activeSession ? 'active' : nextSession ? 'upcoming' : 'ended';
+
+  /** 场次倒计时（到当前场次结束 / 下一场开始） */
   const sessionCountdown = (() => {
-    if (!couponSession) return null;
-    const [sh, sm] = couponSession.start_time.split(':').map(Number);
-    const [eh, em] = couponSession.end_time.split(':').map(Number);
+    if (!displaySession) return null;
+    const [sh, sm] = displaySession.start_time.split(':').map(Number);
+    const [eh, em] = displaySession.end_time.split(':').map(Number);
     const start = sh * 60 + sm;
     const end = eh * 60 + em;
     const target = sessionState === 'active' ? end : sessionState === 'upcoming' ? start : null;
@@ -270,35 +277,38 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
                   抢购场次
                 </span>
                 {sessionCountdown && (sessionState === 'active' || sessionState === 'upcoming') && (
-                  <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--brand)]">
+                  <span className="flex items-center gap-1.5 font-mono text-[13px] font-semibold tabular-nums text-[var(--brand)]">
+                    {displaySession && <span className="rounded bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-normal">{displaySession.name}</span>}
                     {sessionState === 'active' ? '距结束 ' : '距开始 '}{sessionCountdown}
                   </span>
                 )}
               </div>
               <div className="space-y-1.5">
-                {sessions.map((s) => {
+                {sortedSessions.map((s) => {
                   const state = getSessionState(s, minutes);
                   const isCouponSession = s.id === coupon.session_id;
+                  const isActive = state === 'active';
                   return (
                     <div
                       key={s.id}
                       className={`flex items-center justify-between rounded-lg px-3 py-2.5 ${
-                        isCouponSession ? 'border border-[var(--brand)]/25 bg-[var(--brand-soft)]' : 'bg-[var(--surface-3)]'
+                        isActive ? 'border border-[var(--brand)]/35 bg-[var(--brand-soft)]' : 'bg-[var(--surface-3)]'
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span className={`h-1.5 w-1.5 rounded-full ${state === 'active' ? 'bg-[var(--brand-2)]' : state === 'upcoming' ? 'bg-[#FFB020]' : 'bg-[#C9CFD8]'}`} />
-                        <span className={`text-[13px] font-medium ${state === 'active' ? 'text-[var(--brand)]' : 'text-[var(--ink)]'}`}>{s.name}</span>
+                        <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-[var(--brand-2)]' : state === 'upcoming' ? 'bg-[#FFB020]' : 'bg-[#C9CFD8]'}`} />
+                        <span className={`text-[13px] font-medium ${isActive ? 'text-[var(--brand)]' : 'text-[var(--ink)]'}`}>{s.name}</span>
                         <span className="text-xs text-[var(--ink-4)]">{s.start_time}-{s.end_time}</span>
                         {isCouponSession && <span className="dq-badge dq-badge-brand">本券场次</span>}
                       </div>
-                      <span className={`text-xs ${state === 'active' ? 'font-medium text-[var(--brand)]' : 'text-[var(--ink-4)]'}`}>
-                        {state === 'active' ? '抢购中' : state === 'upcoming' ? '即将开始' : '已结束'}
+                      <span className={`text-xs ${isActive ? 'font-medium text-[var(--brand)]' : 'text-[var(--ink-4)]'}`}>
+                        {isActive ? '抢购中' : state === 'upcoming' ? '即将开始' : '已结束'}
                       </span>
                     </div>
                   );
                 })}
-                {sessions.length === 0 && <p className="text-xs text-[var(--ink-4)]">暂未配置抢购场次</p>}
+                {sortedSessions.length === 0 && <p className="text-xs text-[var(--ink-4)]">暂未配置抢购场次</p>}
+                <p className="pt-1 text-[11px] text-[var(--ink-4)]">券可在任意开放场次抢购，先到先得</p>
               </div>
             </div>
 
