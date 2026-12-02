@@ -1,5 +1,5 @@
 # 惠抢券 Nginx 站点配置（HTTP 80，证书由 certbot 自动添加 443）
-# install.sh 会把 ${DOMAIN} 替换成你的域名后写入 /etc/nginx/sites-available
+# install.sh 会把 ${DOMAIN}、${SUPABASE_HOST} 替换成实际值后写入 /etc/nginx/sites-available
 
 server {
     listen 80;
@@ -11,6 +11,22 @@ server {
     # Let's Encrypt 续期验证
     location /.well-known/acme-challenge/ {
         root /var/www/html;
+    }
+
+    # Supabase 公开图片代理 + 磁盘缓存（国内访问加速）
+    location /supa-img/ {
+        proxy_pass https://${SUPABASE_HOST}/storage/v1/object/public/;
+        proxy_ssl_server_name on;
+        proxy_set_header Host ${SUPABASE_HOST};
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_cache supabase_img;
+        proxy_cache_valid 200 7d;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_cache_lock on;
+        proxy_ignore_headers Cache-Control Expires Set-Cookie;
+        add_header X-Cache-Status $upstream_cache_status;
+        expires 7d;
     }
 
     # WebSocket（客服聊天）

@@ -18,6 +18,11 @@ log "重新构建镜像"
 docker compose build --pull
 log "滚动重启容器"
 docker compose up -d
+
+# 更新 Nginx 图片代理缓存（幂等；无 nginx 时跳过）
+if command -v nginx >/dev/null 2>&1; then
+  bash "$DEPLOY_DIR/add-image-cache.sh" >/dev/null 2>&1 || true
+fi
 log "清理旧镜像"
 docker image prune -f >/dev/null 2>&1 || true
 

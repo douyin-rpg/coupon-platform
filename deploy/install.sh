@@ -35,6 +35,9 @@ log "开始部署惠抢券（香港服务器）"
 [[ $EUID -eq 0 ]] || die "请用 root 运行：sudo bash deploy/install.sh"
 [[ -f "$REPO_ROOT/package.json" ]] || die "请在项目仓库根目录运行本脚本"
 
+if [[ -z "$DOMAIN" && -f "$ENV_FILE" ]]; then
+  DOMAIN="$(grep -E '^SITE_DOMAIN=' "$ENV_FILE" | cut -d= -f2 | tail -1)"
+fi
 if [[ -z "$DOMAIN" ]]; then
   read -rp "请输入已解析到本服务器的域名（如 huiqiang.example.com）: " DOMAIN
 fi
@@ -94,6 +97,11 @@ else
   log "使用现有环境变量文件：$ENV_FILE"
 fi
 
+# 记录站点域名，后续 update.sh / add-image-cache.sh 可复用
+if ! grep -q '^SITE_DOMAIN=' "$ENV_FILE"; then
+  echo "SITE_DOMAIN=$DOMAIN" >> "$ENV_FILE"
+fi
+
 log "检查域名解析"
 SERVER_IP="$(curl -fsS https://api.ipify.org 2>/dev/null || true)"
 DOMAIN_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR==1{print $1}' || true)"
@@ -121,9 +129,14 @@ if [[ "$READY" != "1" ]]; then
   die "启动失败，请根据日志排查后重新运行"
 fi
 
-log "配置 Nginx"
-mkdir -p /var/www/html
-sed "s|\${DOMAIN}|$DOMAIN|g" "$NGINX_TEMPLATE" > /etc/nginx/sites-available/huiqiang.conf
+log "配置 Nginx（含 Supabase 图片代理缓存）"
+mkdir -p /var/www/html /var/cache/nginx/supabase
+chown -R www-data:www-data /var/cache/nginx 2>/dev/null || true
+cat > /etc/nginx/conf.d/huiqiang-cache.conf <<'CACHEEOF'
+proxy_cache_path /var/cache/nginx/supabase levels=1:2 keys_zone=supabase_img:20m max_size=2g inactive=7d use_temp_path=off;
+CACHEEOF
+SUPABASE_HOST="$(grep -E '^COZE_SUPABASE_URL=' "$ENV_FILE" | cut -d= -f2 | tail -1 | sed -E 's#^https?://##; s#/.*$##')"
+sed -e "s|\${DOMAIN}|$DOMAIN|g" -e "s|\${SUPABASE_HOST}|$SUPABASE_HOST|g" "$NGINX_TEMPLATE" > /etc/nginx/sites-available/huiqiang.conf
 ln -sf /etc/nginx/sites-available/huiqiang.conf /etc/nginx/sites-enabled/huiqiang.conf
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
