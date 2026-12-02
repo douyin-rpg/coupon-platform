@@ -108,12 +108,12 @@ export default function AdminOrdersPage() {
 
       {/* Filter tabs */}
       <div className="mb-4 flex flex-wrap gap-2">
-        <button onClick={() => setFilter('all')}
+        <button onClick={() => { setFilter('all'); setPage(1); }}
           className={`dq-btn dq-btn-sm ${filter === 'all' ? 'dq-btn-primary' : 'dq-btn-outline'}`}>
           全部
         </button>
         {Object.entries(STATUS_MAP).map(([key, { label }]) => (
-          <button key={key} onClick={() => setFilter(key)}
+          <button key={key} onClick={() => { setFilter(key); setPage(1); }}
             className={`dq-btn dq-btn-sm ${filter === key ? 'dq-btn-primary' : 'dq-btn-outline'}`}>
             {label}
           </button>
@@ -124,7 +124,7 @@ export default function AdminOrdersPage() {
         <p className="text-xs text-[var(--ink-4)]">按时间倒序展示，每页 {pageSize} 条最新数据（当前筛选 {total} 条）</p>
         <label className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
           排序：
-          <select value={sortKey} onChange={(e) => setSortKey(e.target.value)} className="dq-input h-8 w-auto py-0 text-xs">
+          <select value={sortKey} onChange={(e) => { setSortKey(e.target.value); setPage(1); }} className="dq-input h-8 w-auto py-0 text-xs">
             {sortOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
           </select>
         </label>
