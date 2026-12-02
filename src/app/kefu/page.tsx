@@ -675,6 +675,24 @@ export default function KefuWorkbenchPage() {
     setSendingImage(true);
     try {
       const dataUrl = await compressImage(file);
+      let imageKey = dataUrl;
+      let previewUrl = dataUrl;
+      try {
+        const blob = await (await fetch(dataUrl)).blob();
+        const fd = new FormData();
+        fd.append('file', new File([blob], `chat-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+        fd.append('purpose', 'chat');
+        const up = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+        if (up.ok) {
+          const json = await up.json();
+          if (json?.key) {
+            imageKey = json.key as string;
+            previewUrl = (json.url as string) || dataUrl;
+          }
+        }
+      } catch {
+        // 上传失败退回 dataURL
+      }
       const optimistic: ChatMessage = {
         id: `local-${Date.now()}`,
         conversation_id: activeId,
@@ -683,11 +701,11 @@ export default function KefuWorkbenchPage() {
         is_read: false,
         created_at: new Date().toISOString(),
         msg_type: 'image',
-        image_url: dataUrl,
+        image_url: previewUrl,
       };
       setMessages(prev => [...prev, optimistic]);
       scrollToBottom();
-      await sendContent('[图片]', 'image', dataUrl);
+      await sendContent('[图片]', 'image', imageKey);
     } catch {
       // ignore
     } finally {

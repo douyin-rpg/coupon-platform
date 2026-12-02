@@ -19,6 +19,7 @@ import {
 } from '@/lib/support';
 import { getSupabaseAdminClient } from '@/storage/database/supabase-client';
 import { notifyChatUpdate, notifyUserChatUpdate } from '@/ws-handlers/chat';
+import { resolvePrivateUrl } from '@/lib/private-storage';
 
 function getUa(request: NextRequest): string {
   return request.headers.get('user-agent') || '';
@@ -55,7 +56,16 @@ export async function GET(request: NextRequest) {
     const settings = await getSupportSettings();
     const unread = await getUnreadTotal(userId);
 
-    return NextResponse.json({ conversation, messages, settings, unread });
+    // 图片消息存的是私有 storage key → 下发前换成短期签名 URL
+    const resolvedMessages = await Promise.all(
+      messages.map(async (m) =>
+        m.msg_type === 'image'
+          ? { ...m, image_url: await resolvePrivateUrl(m.image_url) }
+          : m,
+      ),
+    );
+
+    return NextResponse.json({ conversation, messages: resolvedMessages, settings, unread });
   } catch {
     return NextResponse.json({ error: '获取会话失败' }, { status: 500 });
   }
@@ -132,8 +142,13 @@ export async function POST(request: NextRequest) {
       // 自动回复失败不影响用户消息
     }
 
+    const responseMessage =
+      message.msg_type === 'image'
+        ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+        : message;
+
     return NextResponse.json({
-      message,
+      message: responseMessage,
       conversation: updated || conversation,
       autoReply,
     });

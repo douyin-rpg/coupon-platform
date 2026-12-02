@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/auth';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { uploadPrivateFile } from '@/lib/private-storage';
 
 export async function POST(req: NextRequest) {
   const admin = await verifyAdminAuth(req);
@@ -10,6 +11,7 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
     const folder = (formData.get('folder') as string) || 'uploads';
+    const purpose = String(formData.get('purpose') || '');
 
     if (!file) {
       return NextResponse.json({ error: '请选择文件' }, { status: 400 });
@@ -28,6 +30,14 @@ export async function POST(req: NextRequest) {
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
+
+    // 聊天图片等敏感文件 → 私有 bucket（key 入库，展示时签名）
+    if (purpose === 'chat') {
+      const ext0 = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const privateKey = `chat/admin/${Date.now()}.${ext0}`;
+      const { key, signedUrl } = await uploadPrivateFile(buffer, file.type || 'image/jpeg', privateKey);
+      return NextResponse.json({ key, url: signedUrl, fileName: privateKey });
+    }
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
     const timestamp = Date.now();
     const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');

@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/auth";
-import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { uploadPrivateFile } from "@/lib/private-storage";
 
+/**
+ * 用户上传（实名身份证 / 聊天图片 / 头像等敏感文件）
+ * - 存入私有 bucket `uploads-private`
+ * - 响应同时返回 storage key（入库用）与 1 小时签名 URL（预览用）
+ * - 数据库只应保存 key，展示时由服务端换取签名 URL
+ */
 export async function POST(request: NextRequest) {
   const userId = await verifyAuth(request);
   if (!userId) {
@@ -11,6 +17,8 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
+    const purposeRaw = String(formData.get("purpose") || "chat");
+    const purpose = ["id-card", "chat", "avatar"].includes(purposeRaw) ? purposeRaw : "chat";
 
     if (!file) {
       return NextResponse.json({ error: "请选择文件" }, { status: 400 });
@@ -33,34 +41,11 @@ export async function POST(request: NextRequest) {
     if (!allowedExts.includes(ext)) {
       return NextResponse.json({ error: "不支持的文件格式" }, { status: 400 });
     }
-    const fileName = `id-cards/${userId}/${Date.now()}.${ext}`;
 
-    // 使用 Supabase Storage
-    const supabase = getSupabaseClient();
+    const key = `${purpose}/${userId}/${Date.now()}.${ext}`;
+    const { key: storageKey, signedUrl } = await uploadPrivateFile(buffer, file.type, key);
 
-    // 确保 bucket 存在
-    const { data: buckets } = await supabase.storage.listBuckets();
-    if (!buckets?.find((b: { name: string }) => b.name === "uploads")) {
-      await supabase.storage.createBucket("uploads", { public: true });
-    }
-
-    const { error: uploadError } = await supabase.storage
-      .from("uploads")
-      .upload(fileName, buffer, {
-        contentType: file.type,
-        upsert: false,
-      });
-
-    if (uploadError) throw uploadError;
-
-    // 获取公开 URL
-    const { data: urlData } = supabase.storage
-      .from("uploads")
-      .getPublicUrl(fileName);
-
-    const publicUrl = urlData.publicUrl;
-
-    return NextResponse.json({ success: true, key: publicUrl, url: publicUrl });
+    return NextResponse.json({ success: true, key: storageKey, url: signedUrl });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "上传失败";
     return NextResponse.json({ error: message }, { status: 500 });

@@ -19,6 +19,7 @@ import {
   type ChatMessage,
   type SupportSettings,
 } from '../lib/support';
+import { resolvePrivateUrl } from '../lib/private-storage';
 
 interface ChatEnvelope {
   type: string;
@@ -101,13 +102,17 @@ async function sendToUser(ws: WebSocket, userId: string, content: string, msgTyp
   const message = await insertMessage(conversation.id, 'user', content, msgType, imageUrl);
   if (!message) return;
   const updated = await touchConversation(conversation, message);
+  const pushMessage =
+    message.msg_type === 'image'
+      ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+      : message;
   pushToAdmin({
     type: 'chat:message',
-    payload: { conversation: updated || conversation, message },
+    payload: { conversation: updated || conversation, message: pushMessage },
   });
   send(ws, {
     type: 'chat:message',
-    payload: { conversation: updated || conversation, message, clientMsgId },
+    payload: { conversation: updated || conversation, message: pushMessage, clientMsgId },
   });
   return { conversation: updated || conversation, message };
 }
@@ -129,17 +134,21 @@ async function sendToAdmin(ws: WebSocket, conversationId: string, content: strin
   if (!message) return;
   const updated = await touchConversation(conversation, message);
   if (updated) {
+    const pushMessage =
+      message.msg_type === 'image'
+        ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+        : message;
     pushToUser(conversation.user_id, {
       type: 'chat:message',
-      payload: { conversation: updated, message },
+      payload: { conversation: updated, message: pushMessage },
     });
     pushToAdmin({
       type: 'chat:message',
-      payload: { conversation: updated, message },
+      payload: { conversation: updated, message: pushMessage },
     });
     send(ws, {
       type: 'chat:message',
-      payload: { conversation: updated, message, clientMsgId },
+      payload: { conversation: updated, message: pushMessage, clientMsgId },
     });
   }
 }

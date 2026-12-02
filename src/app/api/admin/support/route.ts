@@ -20,6 +20,7 @@ import {
   type SupportSettings,
 } from '@/lib/support';
 import { notifyUserChatUpdate, notifyChatUpdate, notifyAllUsers } from '@/ws-handlers/chat';
+import { resolvePrivateUrl } from '@/lib/private-storage';
 
 // GET /api/admin/support - 会话列表（?status=open|closed|all）
 // GET /api/admin/support?conversationId=xxx - 指定会话消息历史
@@ -57,6 +58,12 @@ export async function GET(request: NextRequest) {
           .eq('status', 'pending'),
       ]);
       const cardLast4 = user?.bank_card_number ? String(user.bank_card_number).slice(-4) : '';
+      const resolvedMessages = await Promise.all(
+        messages.map(async (m) =>
+          m.msg_type === 'image' ? { ...m, image_url: await resolvePrivateUrl(m.image_url) } : m,
+        ),
+      );
+
       const customer = user
         ? {
             balance: Number(user.balance) || 0,
@@ -71,7 +78,7 @@ export async function GET(request: NextRequest) {
           }
         : null;
 
-      return NextResponse.json({ conversation, messages, user: user || null, customer, device });
+      return NextResponse.json({ conversation, messages: resolvedMessages, user: user || null, customer, device });
     }
 
     await closeStaleConversations();
@@ -119,17 +126,26 @@ export async function POST(request: NextRequest) {
     const updated = await touchConversation(conversation, message);
     if (updated) {
       try {
+        const pushMessage =
+          message.msg_type === 'image'
+            ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+            : message;
         notifyUserChatUpdate(conversation.user_id, {
           type: 'chat:message',
-          payload: { conversation: updated, message },
+          payload: { conversation: updated, message: pushMessage },
         });
       } catch {
         // ignore
       }
     }
 
+    const responseMessage =
+      message.msg_type === 'image'
+        ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+        : message;
+
     return NextResponse.json({
-      message,
+      message: responseMessage,
       conversation: updated || conversation,
     });
   } catch {

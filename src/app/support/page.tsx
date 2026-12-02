@@ -27,6 +27,8 @@ interface PendingMessage {
   content: string;
   msgType: 'text' | 'image';
   imageUrl?: string;
+  /** 图片消息实际发送的 storage key */
+  sendKey?: string;
   status: 'sending' | 'failed';
 }
 
@@ -372,10 +374,25 @@ export default function SupportPage() {
   }, [loadingMore, messages]);
 
   const sendChatMessage = useCallback(
-    async (content: string, msgType: 'text' | 'image' = 'text', imageUrl?: string) => {
+    async (
+      content: string,
+      msgType: 'text' | 'image' = 'text',
+      imageUrl?: string,
+      previewUrl?: string,
+    ) => {
       if (!content) return;
       const clientMsgId = `c${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
-      setPending((prev) => [...prev, { id: clientMsgId, content, msgType, imageUrl, status: 'sending' }]);
+      setPending((prev) => [
+        ...prev,
+        {
+          id: clientMsgId,
+          content,
+          msgType,
+          imageUrl: previewUrl || imageUrl,
+          sendKey: msgType === 'image' ? imageUrl : undefined,
+          status: 'sending',
+        },
+      ]);
       scrollToBottom();
 
       const markFailed = () => {
@@ -425,7 +442,7 @@ export default function SupportPage() {
 
   const retryPending = async (item: PendingMessage) => {
     clearPending(item.id);
-    await sendChatMessage(item.content, item.msgType, item.imageUrl);
+    await sendChatMessage(item.content, item.msgType, item.sendKey || item.imageUrl, item.imageUrl);
   };
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -443,21 +460,26 @@ export default function SupportPage() {
     setSendingImage(true);
     try {
       const dataUrl = await compressImage(file);
-      let imageUrl = dataUrl;
-      // 优先上传到 Supabase Storage，消息里只存 URL（避免大 base64 入库）
+      let imageKey = dataUrl;
+      let previewUrl = dataUrl;
+      // 上传到私有 bucket：库里只存 key，服务端下发签名 URL 用于展示
       try {
         const blob = await (await fetch(dataUrl)).blob();
         const fd = new FormData();
         fd.append('file', new File([blob], `chat-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+        fd.append('purpose', 'chat');
         const up = await fetch('/api/upload', { method: 'POST', body: fd });
         if (up.ok) {
           const json = await up.json();
-          if (json?.url) imageUrl = json.url as string;
+          if (json?.key) {
+            imageKey = json.key as string;
+            previewUrl = (json.url as string) || dataUrl;
+          }
         }
       } catch {
         // 上传失败退回 dataURL（服务端限制 2MB 内）
       }
-      await sendChatMessage('[图片]', 'image', imageUrl);
+      await sendChatMessage('[图片]', 'image', imageKey, previewUrl);
     } catch {
       showToast('图片发送失败，请重试');
     } finally {
