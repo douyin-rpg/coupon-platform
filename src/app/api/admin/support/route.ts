@@ -21,6 +21,7 @@ import {
 } from '@/lib/support';
 import { notifyUserChatUpdate, notifyChatUpdate, notifyAllUsers } from '@/ws-handlers/chat';
 import { resolvePrivateUrl } from '@/lib/private-storage';
+import { broadcastChatSignal } from '@/lib/realtime-server';
 
 // GET /api/admin/support - 会话列表（?status=open|closed|all）
 // GET /api/admin/support?conversationId=xxx - 指定会话消息历史
@@ -134,6 +135,8 @@ export async function POST(request: NextRequest) {
           type: 'chat:message',
           payload: { conversation: updated, message: pushMessage },
         });
+        void broadcastChatSignal({ audience: `user:${conversation.user_id}`, type: 'message', conversationId });
+        void broadcastChatSignal({ audience: 'admin', type: 'message', conversationId });
       } catch {
         // ignore
       }
@@ -195,6 +198,7 @@ export async function PATCH(request: NextRequest) {
       try {
         notifyChatUpdate({ type: 'chat:settings:update', payload: { settings } });
         notifyAllUsers({ type: 'chat:status', payload: { settings } });
+        void broadcastChatSignal({ audience: 'all', type: 'settings' });
       } catch {
         // ignore
       }
@@ -250,6 +254,8 @@ export async function PATCH(request: NextRequest) {
           type: 'chat:closed',
           payload: { conversation: closed, by: 'admin' },
         });
+        void broadcastChatSignal({ audience: `user:${conversation?.user_id || ''}`, type: 'closed', conversationId });
+        void broadcastChatSignal({ audience: 'admin', type: 'closed', conversationId });
       } catch {
         // ignore
       }
@@ -267,6 +273,8 @@ export async function PATCH(request: NextRequest) {
           payload: { conversation: reopened },
         });
         notifyChatUpdate({ type: 'chat:reopen', payload: { conversation: reopened } });
+        void broadcastChatSignal({ audience: `user:${reopened.user_id}`, type: 'reopen', conversationId });
+        void broadcastChatSignal({ audience: 'admin', type: 'reopen', conversationId });
       } catch {
         // ignore
       }
@@ -281,6 +289,7 @@ export async function PATCH(request: NextRequest) {
       .update({ is_read: true })
       .eq('conversation_id', conversationId)
       .eq('sender', 'user');
+    void broadcastChatSignal({ audience: `user:${conversation?.user_id || ''}`, type: 'read', conversationId });
 
     return NextResponse.json({ success: true });
   } catch {

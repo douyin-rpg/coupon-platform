@@ -20,6 +20,7 @@ import {
 import { getSupabaseAdminClient } from '@/storage/database/supabase-client';
 import { notifyChatUpdate, notifyUserChatUpdate } from '@/ws-handlers/chat';
 import { resolvePrivateUrl } from '@/lib/private-storage';
+import { broadcastChatSignal } from '@/lib/realtime-server';
 
 function getUa(request: NextRequest): string {
   return request.headers.get('user-agent') || '';
@@ -124,6 +125,7 @@ export async function POST(request: NextRequest) {
     } catch {
       // ignore
     }
+    void broadcastChatSignal({ audience: 'admin', type: 'message', conversationId: conversation.id, userId });
 
     // 常见问题自动回复（机器人）
     let autoReply = null;
@@ -136,6 +138,8 @@ export async function POST(request: NextRequest) {
             type: 'chat:message',
             payload: { conversation: latestConversation, message: autoReply },
           });
+          void broadcastChatSignal({ audience: `user:${userId}`, type: 'message', conversationId: conversation.id });
+          void broadcastChatSignal({ audience: 'admin', type: 'message', conversationId: conversation.id });
         }
       }
     } catch {

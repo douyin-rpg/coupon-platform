@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createWsConnection, type WsConnection } from '@/lib/ws-client';
+import { subscribeChatSignal } from '@/lib/realtime-client';
 import { ArrowLeftIcon, MusicIcon, SendIcon, PictureIcon } from '@/components/icons';
 import type { ChatConversation, ChatMessage, SupportSettings } from '@/lib/support';
 
@@ -108,6 +109,7 @@ export default function SupportPage() {
   const [ratingSubmitted, setRatingSubmitted] = useState(false);
   const [hasMoreHistory, setHasMoreHistory] = useState(false);
   const [pollingMode, setPollingMode] = useState(false);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const connRef = useRef<WsConnection | null>(null);
@@ -116,6 +118,7 @@ export default function SupportPage() {
   const scrollBoxRef = useRef<HTMLDivElement | null>(null);
   const lastCreatedRef = useRef('');
   const lastActivityRef = useRef(Date.now());
+  const refreshRef = useRef<(() => void) | null>(null);
   const pendingTimers = useRef<Map<string, number>>(new Map());
   const toastTimer = useRef<number | null>(null);
   const wsFailRef = useRef(0);
@@ -316,7 +319,33 @@ export default function SupportPage() {
     setConnected(false);
   }, [pollingMode]);
 
-  // 轮询兜底：自适应间隔（有活跃会话 2.5s / 空闲 8s / 页面隐藏 20s），降低高并发时数据库压力
+  // Supabase Realtime 信号：收到「有新消息/已读/关闭」立即刷新；不可用时自动退回轮询
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
+    void subscribeChatSignal(
+      `user:${user.id}`,
+      () => {
+        lastActivityRef.current = Date.now();
+        refreshRef.current?.();
+      },
+      (connected) => setRealtimeConnected(connected),
+    ).then((fn) => {
+      if (cancelled) {
+        fn();
+        return;
+      }
+      cleanup = fn;
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+      setRealtimeConnected(false);
+    };
+  }, [user?.id]);
+
+  // 轮询兜底：自适应间隔（Realtime 可用时降频，有活跃会话 2.5s / 空闲 8s / 页面隐藏 20s）
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -346,11 +375,24 @@ export default function SupportPage() {
         // ignore
       }
     };
+    refreshRef.current = () => {
+      void tick();
+    };
     const schedule = () => {
       if (cancelled) return;
       const hidden = typeof document !== 'undefined' && document.hidden;
       const active = Date.now() - lastActivityRef.current < 60_000;
-      const delay = hidden ? 20_000 : active ? 2_500 : 8_000;
+      const delay = realtimeConnected
+        ? hidden
+          ? 30_000
+          : active
+            ? 10_000
+            : 30_000
+        : hidden
+          ? 20_000
+          : active
+            ? 2_500
+            : 8_000;
       timer = window.setTimeout(async () => {
         if (!connected) await tick();
         schedule();
@@ -363,10 +405,11 @@ export default function SupportPage() {
     schedule();
     return () => {
       cancelled = true;
+      refreshRef.current = null;
       if (timer) window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [user, connected, updateLastCreated, markRead, scrollToBottom]);
+  }, [user, connected, realtimeConnected, updateLastCreated, markRead, scrollToBottom]);
 
   const loadEarlier = useCallback(async () => {
     if (loadingMore || !messages.length) return;

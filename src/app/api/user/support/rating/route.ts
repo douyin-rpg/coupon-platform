@@ -7,6 +7,7 @@ import {
   updateConversationRemark,
 } from '@/lib/support';
 import { notifyChatUpdate } from '@/ws-handlers/chat';
+import { broadcastChatSignal } from '@/lib/realtime-server';
 
 // POST /api/user/support/rating - 会话满意度评价（1-5 星 + 是否解决 + 建议）
 export async function POST(request: NextRequest) {
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
     } catch {
       // ignore
     }
+    void broadcastChatSignal({ audience: 'admin', type: 'message', conversationId: conversation.id });
 
     return NextResponse.json({ success: true, message });
   } catch {

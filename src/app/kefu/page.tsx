@@ -31,6 +31,7 @@ import {
 } from '@/lib/sound';
 import type { AutoReplyRule, ChatConversation, ChatMessage, SupportSettings } from '@/lib/support';
 import { DEFAULT_AUTO_REPLIES } from '@/lib/support';
+import { subscribeChatSignal } from '@/lib/realtime-client';
 
 interface ConversationItem extends ChatConversation {
   users?: { username: string; real_name: string } | null;
@@ -170,6 +171,7 @@ export default function KefuWorkbenchPage() {
   const [notifications, setNotifications] = useState<{ id: string; type: string; title: string; content: string; is_read: boolean; created_at: string }[]>([]);
   const [notifUnread, setNotifUnread] = useState(0);
   const [showStats, setShowStats] = useState(false);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   // refs
   const connRef = useRef<WsConnection | null>(null);
@@ -689,7 +691,33 @@ export default function KefuWorkbenchPage() {
     });
   };
 
-  // 轮询兜底：自适应间隔（有当前会话 2.5s / 空闲 6s / 页面隐藏 20s），降低高并发时数据库压力
+  // Supabase Realtime 信号：收到新消息/已读/关闭立即刷新，不可用时退回轮询
+  useEffect(() => {
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
+    void subscribeChatSignal(
+      'admin',
+      () => {
+        void fetchConversations();
+        const id = activeRef.current;
+        if (id) void loadMessages(id, true);
+      },
+      (connected) => setRealtimeConnected(connected),
+    ).then((fn) => {
+      if (cancelled) {
+        fn();
+        return;
+      }
+      cleanup = fn;
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+      setRealtimeConnected(false);
+    };
+  }, [fetchConversations, loadMessages]);
+
+  // 轮询兜底：自适应间隔（Realtime 可用时降频；有当前会话 2.5s / 空闲 6s / 页面隐藏 20s）
   useEffect(() => {
     if (connected) return;
     let timer: number | null = null;
@@ -697,7 +725,17 @@ export default function KefuWorkbenchPage() {
     const schedule = () => {
       if (cancelled) return;
       const hidden = typeof document !== 'undefined' && document.hidden;
-      const delay = hidden ? 20_000 : activeRef.current ? 2_500 : 6_000;
+      const delay = realtimeConnected
+        ? hidden
+          ? 30_000
+          : activeRef.current
+            ? 10_000
+            : 20_000
+        : hidden
+          ? 20_000
+          : activeRef.current
+            ? 2_500
+            : 6_000;
       timer = window.setTimeout(async () => {
         await fetchConversations();
         const id = activeRef.current;
@@ -719,7 +757,7 @@ export default function KefuWorkbenchPage() {
       if (timer) window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [connected, fetchConversations, loadMessages]);
+  }, [connected, realtimeConnected, fetchConversations, loadMessages]);
 
   // 发送
   const sendContent = useCallback(
