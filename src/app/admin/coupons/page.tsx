@@ -196,7 +196,7 @@ export default function AdminCouponsPage() {
                 <div className="min-w-0">
                   <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{c.name}</h3>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--ink-3)]">
-                    场次：{(c.grab_sessions as unknown as { name: string } | null)?.name || '未知'} ·
+                    推荐场次：{(c.grab_sessions as unknown as { name: string } | null)?.name || '未设置'} ·
                     {c.categories ? ` 分类：${(c.categories as unknown as { name: string }).name} ·` : ''}
                     {' '}价格：<span className="font-semibold text-[var(--price)]">¥{parseFloat(c.price).toLocaleString()}</span> ·
                     已售：{c.sold_count || 0} ·
@@ -272,7 +272,7 @@ export default function AdminCouponsPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>所属场次 *</Label>
+                <Label>推荐场次（仅展示，不限制抢购）</Label>
                 <Select value={sessionId} onValueChange={setSessionId}>
                   <SelectTrigger><SelectValue placeholder="请选择场次" /></SelectTrigger>
                   <SelectContent>

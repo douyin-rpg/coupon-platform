@@ -299,7 +299,7 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
                         <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-[var(--brand-2)]' : state === 'upcoming' ? 'bg-[#FFB020]' : 'bg-[#C9CFD8]'}`} />
                         <span className={`text-[13px] font-medium ${isActive ? 'text-[var(--brand)]' : 'text-[var(--ink)]'}`}>{s.name}</span>
                         <span className="text-xs text-[var(--ink-4)]">{s.start_time}-{s.end_time}</span>
-                        {isCouponSession && <span className="dq-badge dq-badge-brand">本券场次</span>}
+                        {isCouponSession && <span className="dq-badge dq-badge-brand">推荐场次</span>}
                       </div>
                       <span className={`text-xs ${isActive ? 'font-medium text-[var(--brand)]' : 'text-[var(--ink-4)]'}`}>
                         {isActive ? '抢购中' : state === 'upcoming' ? '即将开始' : '已结束'}
