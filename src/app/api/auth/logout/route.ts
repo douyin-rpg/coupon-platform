@@ -1,16 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const authResult = await verifyAuth(request as any);
-    if (authResult && typeof authResult === 'object' && 'userId' in authResult) {
+    const userId = await verifyAuth(request);
+    if (userId) {
       const client = getSupabaseClient();
       await client
         .from('users')
         .update({ is_online: false })
-        .eq('id', (authResult as any).userId);
+        .eq('id', userId);
     }
   } catch {
     // Ignore errors on logout
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const response = NextResponse.json({ success: true });
   response.cookies.set('auth_token', '', {
     httpOnly: true,
-    secure: false,
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 0,
     path: '/',

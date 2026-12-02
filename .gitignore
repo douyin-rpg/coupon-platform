@@ -159,5 +159,7 @@ Desktop.ini
 .preview
 .codegraph
 .env*
+# 环境变量示例文件需要入库，供部署者参考（不含真实密钥）
+!.env.example
 assets/image_20261120205916029.png
 image_*.png

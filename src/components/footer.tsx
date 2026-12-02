@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 /**
  * 页脚 - 仿抖音电商抖店官网（fxg.jinritemai.com）样式（白底）
@@ -83,20 +83,20 @@ const FOOTER_GROUPS: Record<string, FooterLink[]> = {
 
 export default function Footer() {
   return (
-    <footer className="bg-white text-[#666] mt-auto">
+    <footer className="mt-auto bg-[#252931] text-white/70">
       {/* 主内容区 */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="dq-container py-10">
         <div className="flex flex-col md:flex-row gap-10">
           {/* 左侧：Logo 图片 */}
           <div className="shrink-0 w-full md:w-72 flex flex-col items-center md:items-start">
-            <img src="/logo-douyin.png" alt="惠抢券 Logo" className="w-48 h-auto md:w-56 object-contain" />
+            <img src="/logo-douyin.png" alt="抖音商城" className="w-40 h-auto object-contain md:w-48" style={{ filter: 'brightness(0) invert(1)' }} />
           </div>
 
           {/* 右侧：三栏链接 */}
           <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-8">
             {Object.entries(FOOTER_GROUPS).map(([section, links]) => (
               <div key={section}>
-                <h4 className="text-[#1A1A1A] text-sm font-semibold mb-4">{section}</h4>
+                <h4 className="mb-4 text-sm font-medium text-white">{section}</h4>
                 <ul className="space-y-2.5">
                   {links.map((link) => (
                     <li key={link.id}>
@@ -105,12 +105,12 @@ export default function Footer() {
                           href={link.url}
                           target="_blank"
                           rel="nofollow noopener"
-                          className="text-[#8C8C8C] text-[13px] hover:text-[#1890FF] transition-colors break-all"
+                          className="dq-footer-link"
                         >
                           {link.label}
                         </a>
                       ) : (
-                        <span className="text-[#8C8C8C] text-[13px] break-all">{link.label}</span>
+                        <span className="text-[13px] break-all text-white/45">{link.label}</span>
                       )}
                     </li>
                   ))}
@@ -122,9 +122,9 @@ export default function Footer() {
       </div>
 
       {/* 底部版权条 */}
-      <div className="border-t border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 py-4 text-center">
-          <p className="text-[#8C8C8C] text-xs">© 2027 惠抢券 版权所有</p>
+      <div className="border-t border-white/10">
+        <div className="dq-container py-4 text-center">
+          <p className="text-xs text-white/35">© 2027 惠抢券 版权所有</p>
         </div>
       </div>
     </footer>

@@ -427,30 +427,30 @@ export default function AdminSupportPage() {
   const activeStatus = STATUS_LABEL[settings.online] || STATUS_LABEL.online;
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="admin-page">
       {/* 页头 + 状态栏 */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="admin-page-head">
         <div>
-          <h1 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-            <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#1890FF] to-[#00D4FF] flex items-center justify-center">
-              <HeadphoneIcon className="w-4 h-4 text-white" filled />
+          <h1 className="admin-page-title flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]">
+              <HeadphoneIcon className="h-4 w-4" filled />
             </span>
             在线客服工作台
           </h1>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <p className="admin-page-sub">
             <span className={connected ? 'text-green-500' : 'text-amber-500'}>
               {connected ? '● 实时通道已连接' : '○ 轮询模式（实时通道不可用）'}
             </span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="admin-page-actions">
           {/* 客服状态切换 */}
-          <div className="relative inline-flex items-center gap-1.5 bg-white border border-gray-200 rounded-lg px-3 py-1.5">
-            <span className={`w-2 h-2 rounded-full ${activeStatus.dot}`} />
+          <div className="relative inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] bg-white px-3 py-1.5">
+            <span className={`h-2 w-2 rounded-full ${activeStatus.dot}`} />
             <select
               value={settings.online}
               onChange={e => updateOnline(e.target.value as 'online' | 'busy' | 'offline')}
-              className="text-xs font-medium text-gray-600 bg-transparent outline-none cursor-pointer"
+              className="admin-inline-select cursor-pointer bg-transparent text-xs font-medium text-gray-600 outline-none"
             >
               <option value="online">在线（可接待）</option>
               <option value="busy">忙碌</option>
@@ -460,14 +460,14 @@ export default function AdminSupportPage() {
           {/* 工作时间设置 */}
           <button
             onClick={() => setShowSettings(true)}
-            className="text-xs text-gray-500 bg-white border border-gray-200 rounded-lg px-3 py-2 hover:text-[#1890FF] hover:border-[#1890FF]/40 transition-colors inline-flex items-center gap-1"
+            className="dq-btn dq-btn-sm dq-btn-outline inline-flex items-center gap-1"
           >
-            <HelpIcon className="w-3.5 h-3.5" />
+            <HelpIcon className="h-3.5 w-3.5" />
             {settings.work_start}-{settings.work_end}
           </button>
           <button
             onClick={fetchConversations}
-            className="text-xs text-gray-500 bg-white border border-gray-200 rounded-lg px-3 py-2 hover:text-[#1890FF] hover:border-[#1890FF]/40 transition-colors"
+            className="dq-btn dq-btn-sm dq-btn-outline"
           >
             刷新
           </button>
@@ -476,50 +476,50 @@ export default function AdminSupportPage() {
 
       {/* 设置弹窗 */}
       {showSettings && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setShowSettings(false)}>
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
-            <h3 className="font-semibold text-gray-800 text-[15px] mb-4">客服工作设置</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(22,24,35,0.45)] p-4" onClick={() => setShowSettings(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5" onClick={e => e.stopPropagation()}>
+            <h3 className="mb-4 text-[15px] font-semibold text-[var(--ink)]">客服工作设置</h3>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-gray-500 block mb-1.5">开始时间</label>
+                  <label className="mb-1.5 block text-xs text-[var(--ink-3)]">开始时间</label>
                   <input
                     type="time"
                     value={workStart}
                     onChange={e => setWorkStart(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#1890FF]"
+                    className="w-full"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-500 block mb-1.5">结束时间</label>
+                  <label className="mb-1.5 block text-xs text-[var(--ink-3)]">结束时间</label>
                   <input
                     type="time"
                     value={workEnd}
                     onChange={e => setWorkEnd(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#1890FF]"
+                    className="w-full"
                   />
                 </div>
               </div>
               <div>
-                <label className="text-xs text-gray-500 block mb-1.5">自动欢迎语</label>
+                <label className="mb-1.5 block text-xs text-[var(--ink-3)]">自动欢迎语</label>
                 <textarea
                   value={greeting}
                   onChange={e => setGreeting(e.target.value)}
                   rows={3}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#1890FF] resize-none"
+                  className="w-full resize-none"
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2 mt-5">
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 onClick={() => setShowSettings(false)}
-                className="px-4 py-2 text-xs text-gray-500 bg-gray-100 rounded-lg hover:bg-gray-200"
+                className="dq-btn dq-btn-sm dq-btn-outline"
               >
                 取消
               </button>
               <button
                 onClick={saveSettings}
-                className="px-4 py-2 text-xs text-white bg-gradient-to-r from-[#1890FF] to-[#00B4FF] rounded-lg hover:opacity-90"
+                className="dq-btn dq-btn-sm dq-btn-primary"
               >
                 保存设置
               </button>
@@ -529,14 +529,14 @@ export default function AdminSupportPage() {
       )}
 
       {/* 工作台 */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="flex h-[calc(100vh-220px)] min-h-[460px]">
+      <div className="dq-card overflow-hidden">
+        <div className="flex h-[calc(100vh-240px)] min-h-[460px]">
           {/* 会话列表 */}
           <div className={`${mobileChatOpen ? 'hidden' : 'flex'} md:flex w-full md:w-80 border-r border-gray-100 flex-col flex-shrink-0`}>
             <div className="px-4 py-3 border-b border-gray-100">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[12px] font-medium text-gray-400">会话列表</span>
-                <span className="bg-blue-50 text-[#1890FF] rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                <span className="bg-[var(--brand-soft)] text-[var(--brand)] rounded-full px-2 py-0.5 text-[11px] font-semibold">
                   {filter === 'all' ? conversations.length : `${conversations.length}`}
                 </span>
               </div>
@@ -547,7 +547,7 @@ export default function AdminSupportPage() {
                     onClick={() => setFilter(f)}
                     className={`px-2.5 py-1 rounded-md text-[11.5px] transition-colors ${
                       filter === f
-                        ? 'bg-[#1890FF]/10 text-[#1890FF] font-medium'
+                        ? 'bg-[var(--brand-soft)] text-[var(--brand)] font-medium'
                         : 'text-gray-400 hover:bg-gray-50'
                     }`}
                   >
@@ -569,11 +569,11 @@ export default function AdminSupportPage() {
                     key={conv.id}
                     onClick={() => selectConversation(conv.id)}
                     className={`w-full text-left px-4 py-3 border-b border-gray-50 transition-colors ${
-                      isActive ? 'bg-blue-50/60' : 'hover:bg-gray-50'
+                      isActive ? 'bg-[var(--brand-soft)]' : 'hover:bg-[var(--surface-3)]'
                     } ${isClosed ? 'opacity-60' : ''}`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className={`text-[13px] font-medium ${isActive ? 'text-[#1890FF]' : 'text-gray-700'}`}>
+                      <span className={`text-[13px] font-medium ${isActive ? 'text-[var(--brand)]' : 'text-gray-700'}`}>
                         {userName}
                         {isClosed && <span className="ml-1.5 text-[10px] text-gray-400">[已结束]</span>}
                       </span>
@@ -620,8 +620,8 @@ export default function AdminSupportPage() {
                     >
                       <ArrowLeftIcon className="w-4 h-4" />
                     </button>
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] flex items-center justify-center text-white text-[13px] font-bold flex-shrink-0">
-                      {activeUser?.real_name?.[0] || activeUser?.username?.[0] || '客'}
+                    <div className="w-9 h-9 rounded-full bg-[var(--brand)] flex items-center justify-center text-white text-[13px] font-bold flex-shrink-0">
+                      {activeUser?.real_name?.[0] || activeUser?.username?.[0] || '访'}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-[13px] font-medium text-gray-700 truncate">
@@ -651,7 +651,7 @@ export default function AdminSupportPage() {
                     {activeConversation?.status === 'closed' ? (
                       <button
                         onClick={reopenActiveConversation}
-                        className="text-xs text-[#1890FF] bg-blue-50 rounded-lg px-3 py-1.5 hover:bg-blue-100 transition-colors"
+                        className="text-xs text-[var(--brand)] bg-[var(--brand-soft)] rounded-lg px-3 py-1.5 transition-colors hover:brightness-95"
                       >
                         重新接待
                       </button>
@@ -673,12 +673,12 @@ export default function AdminSupportPage() {
                   {loadFailed && (
                     <button
                       onClick={() => activeId && loadMessages(activeId)}
-                      className="block mx-auto text-[11px] text-gray-400 bg-white border border-gray-100 rounded-full px-3 py-1 hover:text-[#1890FF]"
+                      className="block mx-auto text-[11px] text-gray-400 bg-white border border-gray-100 rounded-full px-3 py-1 hover:text-[var(--brand)]"
                     >
                       加载失败，点击重试
                     </button>
                   )}
-                  {/* 会话结束分隔条 */}
+                  {/* 会话结束分隔线 */}
                   {activeConversation?.status === 'closed' && (
                     <div className="flex justify-center">
                       <div className="text-[11px] text-gray-400 bg-gray-100 rounded-full px-4 py-1">
@@ -693,11 +693,11 @@ export default function AdminSupportPage() {
                       <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[70%] ${isImage ? '' : 'px-3 py-2'} text-[13px] leading-relaxed rounded-xl shadow-sm ${
                           isMine
-                            ? 'bg-gradient-to-br from-[#1890FF] to-[#00B4FF] text-white rounded-br-sm'
+                            ? 'bg-[var(--brand)] text-white rounded-br-sm'
                             : 'bg-white border border-gray-100 text-gray-700 rounded-bl-sm'
                         }`}>
                           {isImage ? (
-                            <div className={`overflow-hidden rounded-xl border ${isMine ? 'border-[#1890FF]/30 rounded-br-sm' : 'border-gray-100 rounded-bl-sm'}`}>
+                            <div className={`overflow-hidden rounded-xl border ${isMine ? 'border-[#1966FF]/30 rounded-br-sm' : 'border-gray-100 rounded-bl-sm'}`}>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={msg.image_url || msg.content}
@@ -705,7 +705,7 @@ export default function AdminSupportPage() {
                                 className="max-w-[240px] max-h-64 object-cover block"
                                 loading="lazy"
                               />
-                              <div className={`px-2 py-1 text-[10px] ${isMine ? 'bg-gradient-to-br from-[#1890FF] to-[#00B4FF] text-white/60' : 'bg-white text-gray-300'}`}>
+                              <div className={`px-2 py-1 text-[10px] ${isMine ? 'bg-[var(--brand)] text-white/60' : 'bg-white text-gray-300'}`}>
                                 {formatTime(msg.created_at)}
                               </div>
                             </div>
@@ -745,7 +745,7 @@ export default function AdminSupportPage() {
                     <button
                       onClick={() => fileInputRef.current?.click()}
                       disabled={sendingImage || activeConversation?.status === 'closed'}
-                      className="p-2.5 rounded-lg text-gray-400 hover:text-[#1890FF] hover:bg-blue-50 transition-colors disabled:opacity-40 flex-shrink-0"
+                      className="p-2.5 rounded-lg text-gray-400 hover:text-[var(--brand)] hover:bg-[var(--brand-soft)] transition-colors disabled:opacity-40 flex-shrink-0"
                       aria-label="发送图片"
                       title="发送图片"
                     >
@@ -767,14 +767,14 @@ export default function AdminSupportPage() {
                           ? '会话已结束，点击"重新接待"继续'
                           : '输入回复内容，Enter 发送'
                       }
-                      className="flex-1 resize-none rounded-lg border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#1890FF] focus:ring-2 focus:ring-[#1890FF]/10 outline-none px-3.5 py-2.5 text-[13px] min-h-[40px] max-h-28 transition-all disabled:bg-gray-50 disabled:text-gray-300"
+                      className="admin-chat-input flex-1 resize-none rounded-lg border border-gray-200 bg-gray-50 focus:bg-white focus:border-[var(--brand)] focus:ring-2 focus:ring-[rgba(25,102,255,0.1)] outline-none px-3.5 py-2.5 text-[13px] min-h-[40px] max-h-28 transition-all disabled:bg-gray-50 disabled:text-gray-300"
                     />
                     <button
                       onClick={handleSend}
                       disabled={!input.trim() || sending || activeConversation?.status === 'closed'}
                       className={`px-4 py-2.5 rounded-lg text-[13px] font-medium transition-all active:scale-95 ${
                         input.trim() && activeConversation?.status !== 'closed'
-                          ? 'bg-gradient-to-r from-[#1890FF] to-[#00B4FF] text-white shadow-lg shadow-[#1890FF]/25'
+                          ? 'bg-[var(--brand)] text-white'
                           : 'bg-gray-100 text-gray-400 cursor-not-allowed'
                       }`}
                     >

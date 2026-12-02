@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
@@ -99,59 +97,62 @@ export default function AdminCodesPage() {
   const isCodeExhausted = (c: RegCode) => c.current_uses >= c.max_uses;
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">注册码管理</h1>
-        <Button className="bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={() => { setNewCode(''); setNewMaxUses('1'); setNewDescription(''); setAddOpen(true); }}>
-          新增注册码
-        </Button>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">注册码管理</h1>
+          <p className="admin-page-sub">生成与维护用户注册所需的注册码</p>
+        </div>
+        <div className="admin-page-actions">
+          <button className="dq-btn dq-btn-primary" onClick={() => { setNewCode(''); setNewMaxUses('1'); setNewDescription(''); setAddOpen(true); }}>
+            新增注册码
+          </button>
+        </div>
       </div>
 
       {message && (
-        <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+        <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
           {message.text}
         </div>
       )}
 
       <div className="space-y-3">
         {codes.length === 0 ? (
-          <Card className="border-0 shadow-sm"><CardContent className="py-12 text-center text-gray-400">暂无注册码</CardContent></Card>
+          <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无注册码</div>
         ) : (
           codes.map((c) => (
-            <Card key={c.id} className="border-0 shadow-sm">
-              <CardContent className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                    <span className="text-purple-600 font-bold text-sm">码</span>
-                  </div>
-                  <div>
-                    <p className="font-mono font-medium text-lg tracking-wider">{c.code}</p>
-                    <p className="text-sm text-gray-500">
-                      {isCodeExhausted(c)
-                        ? `已用完 (${c.current_uses}/${c.max_uses})`
-                        : `已使用 ${c.current_uses}/${c.max_uses} 次`
-                      }
-                      {c.description && <span className="ml-2 text-gray-400">· {c.description}</span>}
-                    </p>
-                  </div>
+            <div key={c.id} className="dq-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)]">
+                  <span className="text-[13px] font-semibold text-[var(--brand)]">码</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Badge className={isCodeExhausted(c) ? 'bg-gray-400 text-white' : 'bg-green-500 text-white'}>
-                    {isCodeExhausted(c) ? '已用完' : '可用'}
-                  </Badge>
-                  {!isCodeExhausted(c) && (
-                    <Button variant="outline" size="sm" className="text-red-600" onClick={() => handleDelete(c.id)}>删除</Button>
-                  )}
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-[16px] font-semibold tracking-wider text-[var(--ink)]">{c.code}</p>
+                  <p className="mt-1 text-[12.5px] text-[var(--ink-3)]">
+                    {isCodeExhausted(c)
+                      ? `已用完 (${c.current_uses}/${c.max_uses})`
+                      : `已使用 ${c.current_uses}/${c.max_uses} 次`
+                    }
+                    {c.description && <span className="ml-2 text-[var(--ink-4)]">· {c.description}</span>}
+                  </p>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0 sm:gap-3">
+                <Badge className={isCodeExhausted(c) ? 'dq-badge dq-badge-gray' : 'dq-badge dq-badge-brand'}>
+                  {isCodeExhausted(c) ? '已用完' : '可用'}
+                </Badge>
+                {!isCodeExhausted(c) && (
+                  <button className="dq-btn dq-btn-sm dq-btn-danger" onClick={() => handleDelete(c.id)}>删除</button>
+                )}
+              </div>
+            </div>
           ))
         )}
       </div>
 
       {/* Add Dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>新增注册码</DialogTitle>
             <DialogDescription>创建新的注册码供用户注册使用</DialogDescription>
@@ -161,7 +162,7 @@ export default function AdminCodesPage() {
               <Label>注册码</Label>
               <div className="flex gap-2">
                 <Input placeholder="输入或自动生成注册码" value={newCode} onChange={(e) => setNewCode(e.target.value)} />
-                <Button variant="outline" onClick={handleGenerate}>随机生成</Button>
+                <button className="dq-btn dq-btn-outline flex-shrink-0" onClick={handleGenerate}>随机生成</button>
               </div>
             </div>
             <div className="space-y-2">
@@ -173,7 +174,7 @@ export default function AdminCodesPage() {
                 value={newMaxUses}
                 onChange={(e) => setNewMaxUses(e.target.value)}
               />
-              <p className="text-xs text-gray-400">设置该注册码可被使用的次数，1表示仅可注册1个账号</p>
+              <p className="text-[12px] text-[var(--ink-4)]">设置该注册码可被使用的次数，1表示仅可注册1个账号</p>
             </div>
             <div className="space-y-2">
               <Label>备注（可选）</Label>
@@ -183,9 +184,9 @@ export default function AdminCodesPage() {
                 onChange={(e) => setNewDescription(e.target.value)}
               />
             </div>
-            <Button className="w-full bg-[#1890FF] hover:bg-[#1890FF]/80 text-white rounded-xl" onClick={handleAdd} disabled={loading || !newCode}>
+            <button className="dq-btn dq-btn-primary w-full" onClick={handleAdd} disabled={loading || !newCode}>
               {loading ? '创建中...' : '创建注册码'}
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>

@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 
@@ -90,39 +88,41 @@ export default function AdminCategoriesPage() {
   };
 
   return (
-    <div className="p-6 md:p-8">
-
-              <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold">分类管理</h1>
-          <Button className="bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={() => { setName(''); setIcon(''); setSortOrder('0'); setAddOpen(true); }}>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">分类管理</h1>
+          <p className="admin-page-sub">维护优惠券分类、排序与展示状态</p>
+        </div>
+        <div className="admin-page-actions">
+          <button className="dq-btn dq-btn-primary" onClick={() => { setName(''); setIcon(''); setSortOrder('0'); setAddOpen(true); }}>
             新增分类
-          </Button>
+          </button>
         </div>
+      </div>
 
-        {message && (
-          <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-            {message.text}
+      {message && (
+        <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
+          {message.text}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+        {categories.map((cat) => (
+          <div key={cat.id} className="dq-card p-4 text-center">
+            <div className="mb-2 text-3xl">{cat.icon}</div>
+            <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{cat.name}</h3>
+            <p className="mt-1 text-[12px] text-[var(--ink-4)]">排序：{cat.sort_order}</p>
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <Switch checked={cat.is_active} onCheckedChange={() => handleToggleActive(cat)} />
+              <button className="dq-btn dq-btn-sm dq-btn-danger" onClick={() => handleDelete(cat.id)}>删除</button>
+            </div>
           </div>
+        ))}
+        {categories.length === 0 && (
+          <div className="dq-card col-span-full py-14 text-center text-[13px] text-[var(--ink-4)]">暂无分类</div>
         )}
-
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {categories.map((cat) => (
-            <Card key={cat.id} className="border-0 shadow-sm">
-              <CardContent className="p-4 text-center">
-                <div className="text-3xl mb-2">{cat.icon}</div>
-                <h3 className="font-medium">{cat.name}</h3>
-                <p className="text-xs text-gray-400 mt-1">排序：{cat.sort_order}</p>
-                <div className="flex items-center justify-center gap-2 mt-3">
-                  <Switch checked={cat.is_active} onCheckedChange={() => handleToggleActive(cat)} />
-                  <Button variant="outline" size="sm" className="text-red-600" onClick={() => handleDelete(cat.id)}>删除</Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-          {categories.length === 0 && (
-            <Card className="border-0 shadow-sm col-span-full"><CardContent className="py-12 text-center text-gray-400">暂无分类</CardContent></Card>
-          )}
-        </div>
+      </div>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-md">
@@ -143,9 +143,9 @@ export default function AdminCategoriesPage() {
               <Label>排序</Label>
               <Input type="number" placeholder="0" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
             </div>
-            <Button className="w-full bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={handleAdd} disabled={loading || !name}>
+            <button className="dq-btn dq-btn-primary w-full" onClick={handleAdd} disabled={loading || !name}>
               {loading ? '创建中...' : '创建分类'}
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>

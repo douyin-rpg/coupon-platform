@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { verifyAdminAuth } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const isAdmin = await verifyAdminAuth(request);
+    if (!isAdmin) {
+      return NextResponse.json({ error: '未授权' }, { status: 401 });
+    }
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from('categories')

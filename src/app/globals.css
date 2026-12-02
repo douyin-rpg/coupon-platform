@@ -1,10 +1,25 @@
-@import url('https://fonts.googleapis.cn/css2?family=Ma+Shan+Zheng&display=swap');
+﻿@import url('https://fonts.googleapis.cn/css2?family=Ma+Shan+Zheng&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* ===== 抖音电商官网对齐色板（2026-12 基准：douyinec.com） ===== */
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-2: var(--brand-2);
+  --color-brand-soft: var(--brand-soft);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-price: var(--price);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -44,9 +59,9 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
   --font-sans:
-    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif,
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
+    'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
     'Courier New', monospace;
@@ -57,47 +72,74 @@
 
 :root {
   --radius: 0.625rem;
+
+  /* ===== 官网基准令牌（douyinec.com 实测） ===== */
+  --brand: #1966ff;
+  --brand-hover: #0f4bc2;
+  --brand-2: #22cee0;
+  --brand-soft: #e7f5ff;
+  --brand-grad: linear-gradient(114.75deg, #19acff 2.46%, #1966ff 97.71%);
+  --ink: #161823;
+  --ink-2: rgba(0, 0, 0, 0.85);
+  --ink-3: rgba(0, 0, 0, 0.6);
+  --ink-4: #a0aec0;
+  --hairline: #e4eff9;
+  --hairline-strong: #e2e8f0;
+  --surface: #ffffff;
+  --surface-2: #f9fbff;
+  --surface-3: #f6fbff;
+  --section-grad: linear-gradient(180deg, #f9fbff 0%, #e4eff9 100%);
+  --price: #fe2c55;
+  --shadow-1: 0 4px 4px rgba(0, 0, 0, 0.04);
+  --shadow-2: 0 8px 24px rgba(25, 102, 255, 0.12);
+  --shadow-glass: inset 0 4px 8px rgba(255, 255, 255, 0.16);
+  --shadow-brand-inset: inset 0 4px 8px rgba(63, 161, 255, 0.58);
+  --radius-nav: 6px;
+  --radius-btn: 8px;
+  --radius-card: 12px;
+  --radius-card-lg: 16px;
+
   /* 抖音电商蓝色系配色 */
-  --background: #F5F7FA;
-  --foreground: #1A1A1A;
-  --card: #FFFFFF;
-  --card-foreground: #1A1A1A;
-  --popover: #FFFFFF;
-  --popover-foreground: #1A1A1A;
-  --primary: #1890FF;
-  --primary-foreground: #FFFFFF;
-  --secondary: #E6F7FF;
-  --secondary-foreground: #1890FF;
-  --muted: #F0F0F0;
-  --muted-foreground: #8C8C8C;
-  --accent: #FE2C55;
-  --accent-foreground: #FFFFFF;
-  --destructive: #FF4D4F;
-  --border: #E8E8E8;
-  --input: #E8E8E8;
-  --ring: #1890FF;
-  --chart-1: #1890FF;
-  --chart-2: #00D4FF;
-  --chart-3: #7B61FF;
-  --chart-4: #FF6B35;
-  --chart-5: #FE2C55;
-  --sidebar: #0A1628;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #1890FF;
-  --sidebar-primary-foreground: #FFFFFF;
+  --background: #f9fbff;
+  --foreground: #161823;
+  --card: #ffffff;
+  --card-foreground: #161823;
+  --popover: #ffffff;
+  --popover-foreground: #161823;
+  --primary: #1966ff;
+  --primary-foreground: #ffffff;
+  --secondary: #e7f5ff;
+  --secondary-foreground: #1966ff;
+  --muted: #f0f2f5;
+  --muted-foreground: #858b94;
+  --accent: #fe2c55;
+  --accent-foreground: #ffffff;
+  --destructive: #ff4d4f;
+  --border: #e4eff9;
+  --input: #e4eff9;
+  --ring: #1966ff;
+  --chart-1: #1966ff;
+  --chart-2: #22cee0;
+  --chart-3: #7b61ff;
+  --chart-4: #ff6b35;
+  --chart-5: #fe2c55;
+  --sidebar: #0a1628;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #1966ff;
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #132742;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #1E3A5F;
-  --sidebar-ring: #1890FF;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1e3a5f;
+  --sidebar-ring: #1966ff;
   /* 自定义抖音电商色彩变量 */
-  --douyin-blue: #1890FF;
-  --douyin-red: #FE2C55;
-  --douyin-cyan: #00D4FF;
-  --douyin-purple: #7B61FF;
-  --douyin-orange: #FF6B35;
-  --douyin-hero-dark: #0A1628;
+  --douyin-blue: #1966ff;
+  --douyin-red: #fe2c55;
+  --douyin-cyan: #22cee0;
+  --douyin-purple: #7b61ff;
+  --douyin-orange: #ff6b35;
+  --douyin-hero-dark: #0a1628;
   --douyin-hero-mid: #132742;
-  --douyin-hero-light: #1E3A5F;
+  --douyin-hero-light: #1e3a5f;
 }
 
 .dark {
@@ -487,3 +529,200 @@ body {
   0% { transform: translateY(26px) scale(0.92); opacity: 0; }
   100% { transform: translateY(0) scale(1); opacity: 1; }
 }
+
+/* ============================================================
+   P0 · 抖音电商官网对齐组件层
+   基准：douyinec.com（主色 #1966FF / r6-8-12-16 / shadow 0 4px 4px rgba(0,0,0,.04)）
+   约定：页面只允许使用本层类 + 令牌，不再写裸十六进制色。
+   ============================================================ */
+/* P0 组件层（普通 CSS） */
+.dq-container {
+    width: 100%;
+    max-width: 1288px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  @media (min-width: 640px) {
+    .dq-container { padding-left: 1.5rem; padding-right: 1.5rem; }
+  }
+  @media (min-width: 1024px) {
+    .dq-container { padding-left: 2rem; padding-right: 2rem; }
+  }
+
+  /* ---------- 卡片 ---------- */
+  .dq-card {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-1);
+  }
+  .dq-card-hover {
+    transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
+  }
+  .dq-card-hover:hover {
+    box-shadow: var(--shadow-2);
+    transform: translateY(-2px);
+    border-color: rgba(25, 102, 255, 0.18);
+  }
+  .dq-glass {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: var(--shadow-glass);
+  }
+
+  /* ---------- 按钮 ---------- */
+  .dq-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 20px;
+    border-radius: var(--radius-btn);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease,
+      transform 120ms ease, border-color 200ms ease, opacity 200ms ease;
+    cursor: pointer;
+    user-select: none;
+  }
+  .dq-btn:active:not(:disabled) { transform: scale(0.98); }
+  .dq-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(25, 102, 255, 0.28);
+  }
+  .dq-btn:disabled,
+  .dq-btn[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .dq-btn-primary { background: var(--brand); color: #fff; }
+  .dq-btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+  .dq-btn-outline {
+    background: #fff;
+    border: 1px solid var(--brand);
+    color: var(--brand);
+  }
+  .dq-btn-outline:hover:not(:disabled) { background: var(--surface-3); }
+  .dq-btn-pill {
+    background: #fff;
+    border: 1px solid var(--brand);
+    color: var(--brand);
+    border-radius: 2rem;
+    height: 34px;
+    padding: 0 24px;
+    font-size: 14px;
+  }
+  .dq-btn-pill:hover:not(:disabled) { background: var(--surface-3); }
+  .dq-btn-gradient { background: var(--brand-grad); color: #fff; }
+  .dq-btn-gradient:hover:not(:disabled) { filter: brightness(1.05); }
+  .dq-btn-soft { background: rgba(25, 102, 255, 0.1); color: var(--brand); }
+  .dq-btn-soft:hover:not(:disabled) { background: rgba(25, 102, 255, 0.16); }
+  .dq-btn-ghost { background: transparent; color: var(--ink-2); }
+  .dq-btn-ghost:hover:not(:disabled) { background: var(--surface-3); }
+  .dq-btn-danger { background: var(--price); color: #fff; }
+  .dq-btn-danger:hover:not(:disabled) { background: #d81f45; }
+
+  /* 官网同款尺寸：导航登录按钮 59×30 / r6 / 12px；卡片 CTA 30 高 / r8 / 12px */
+  .dq-btn-nav { height: 30px; padding: 0 16px; border-radius: var(--radius-nav); font-size: 12px; }
+  .dq-btn-sm { height: 30px; padding: 0 14px; font-size: 12px; }
+  .dq-btn-lg { height: 44px; padding: 0 28px; font-size: 14px; }
+
+  /* ---------- 表单 ---------- */
+  .dq-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--hairline);
+    background: #fff;
+    color: var(--ink);
+    font-size: 14px;
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+  }
+  .dq-input::placeholder { color: var(--ink-4); }
+  .dq-input:hover { border-color: rgba(25, 102, 255, 0.35); }
+  .dq-input:focus {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(25, 102, 255, 0.12);
+  }
+  .dq-label { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+  .dq-input-sm { height: 40px; padding-left: 36px; padding-right: 12px; font-size: 13px; }
+
+  /* ---------- 徽标 / 标签 ---------- */
+  .dq-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .dq-badge-brand { background: var(--brand-soft); color: var(--brand); }
+  .dq-badge-red { background: rgba(254, 44, 85, 0.1); color: var(--price); }
+  .dq-badge-gray { background: #f0f2f5; color: var(--ink-3); }
+  .dq-badge-dark { background: rgba(22, 24, 35, 0.75); color: #fff; }
+  .dq-badge-lg { height: 28px; padding: 0 12px; font-size: 13px; }
+
+  /* ---------- 文本 / 区块头 ---------- */
+  .dq-section-title {
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+  .dq-section-sub {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .dq-card-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .dq-price {
+    color: var(--price);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- 导航 / 页脚 ---------- */
+  .dq-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.78);
+    transition: color 200ms ease;
+  }
+  .dq-nav-link:hover { color: #fff; }
+  .dq-nav-link-active { color: #fff; font-weight: 500; }
+  .dq-footer-link {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.55);
+    transition: color 200ms ease;
+    word-break: break-all;
+  }
+  .dq-footer-link:hover { color: rgba(255, 255, 255, 0.9); }
+
+  /* ---------- 移动端隐藏滚动条 ---------- */
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+
+
+
+
+
+
+
+
+
+

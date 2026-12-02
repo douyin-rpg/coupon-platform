@@ -7,14 +7,17 @@ import { usePathname, useRouter } from 'next/navigation';
 import BottomNav from '@/components/bottom-nav';
 import Footer from '@/components/footer';
 
-import { HomeIcon, OrderIcon, BackIcon, WalletIcon, FileTextIcon, UserIcon, ShieldIcon, LockIcon, BankIcon, MapPinIcon, LogoutIcon, HeadphoneIcon } from '@/components/icons';
+import { HomeIcon, OrderIcon, BackIcon, WalletIcon, FileTextIcon, UserIcon, ShieldIcon, LockIcon, BankIcon, MapPinIcon, LogoutIcon, HeadphoneIcon, ShoppingCartIcon, AnnounceIcon } from '@/components/icons';
 
-const icons: Record<string, React.ReactNode> = {
+type MenuItem = { href: string; label: string; icon: React.ReactNode };
+type MenuGroup = { title: string; items: MenuItem[] };
+
+const NAV_ICONS = {
   home: <HomeIcon className="w-4 h-4" />,
   order: <OrderIcon className="w-4 h-4" />,
   redeem: <BackIcon className="w-4 h-4" />,
-  wallet: <WalletIcon className="w-4 h-4" />,
-  transactions: <FileTextIcon className="w-4 h-4" />,
+  withdraw: <WalletIcon className="w-4 h-4" />,
+  records: <FileTextIcon className="w-4 h-4" />,
   info: <UserIcon className="w-4 h-4" />,
   verify: <ShieldIcon className="w-4 h-4" />,
   password: <LockIcon className="w-4 h-4" />,
@@ -23,28 +26,62 @@ const icons: Record<string, React.ReactNode> = {
   support: <HeadphoneIcon className="w-4 h-4" />,
 };
 
-const menuItems = [
-  { section: '个人中心', items: [
-    { href: '/profile', label: '个人中心', icon: icons.home },
-  ]},
-  { section: '交易管理', items: [
-    { href: '/profile/order', label: '我的订单', icon: icons.order },
-    { href: '/profile/back', label: '快捷回兑', icon: icons.redeem },
-  ]},
-  { section: '财务中心', items: [
-    { href: '/profile/finance/withdraw', label: '提现', icon: icons.wallet },
-    { href: '/profile/finance/withdrawals', label: '提现记录', icon: icons.transactions },
-    { href: '/profile/finance/transactions', label: '资金明细', icon: icons.transactions },
-  ]},
-  { section: '用户设置', items: [
-    { href: '/profile/settings/info', label: '个人信息', icon: icons.info },
-    { href: '/profile/settings/verify', label: '实名认证', icon: icons.verify },
-    { href: '/profile/settings/password', label: '修改密码', icon: icons.password },
-    { href: '/profile/settings/bank', label: '收款账户', icon: icons.bank },
-  ]},
-  { section: '帮助与客服', items: [
-    { href: '/support', label: '在线客服', icon: icons.support },
-  ]},
+const MENU_GROUPS: MenuGroup[] = [
+  {
+    title: '账户',
+    items: [{ href: '/profile', label: '个人中心', icon: NAV_ICONS.home }],
+  },
+  {
+    title: '交易管理',
+    items: [
+      { href: '/profile/order', label: '我的订单', icon: NAV_ICONS.order },
+      { href: '/profile/back', label: '快捷回兑', icon: NAV_ICONS.redeem },
+    ],
+  },
+  {
+    title: '财务中心',
+    items: [
+      { href: '/profile/finance/withdraw', label: '申请提现', icon: NAV_ICONS.withdraw },
+      { href: '/profile/finance/withdrawals', label: '提现记录', icon: NAV_ICONS.records },
+      { href: '/profile/finance/transactions', label: '资金明细', icon: NAV_ICONS.records },
+    ],
+  },
+  {
+    title: '账户设置',
+    items: [
+      { href: '/profile/settings/info', label: '个人信息', icon: NAV_ICONS.info },
+      { href: '/profile/settings/verify', label: '实名认证', icon: NAV_ICONS.verify },
+      { href: '/profile/settings/password', label: '修改密码', icon: NAV_ICONS.password },
+      { href: '/profile/settings/bank', label: '收款账户', icon: NAV_ICONS.bank },
+      { href: '/profile/settings/address', label: '收货地址', icon: NAV_ICONS.address },
+    ],
+  },
+  {
+    title: '帮助与客服',
+    items: [{ href: '/support', label: '在线客服', icon: NAV_ICONS.support }],
+  },
+];
+
+const PRIMARY_TABS = [
+  { href: '/profile', label: '概览' },
+  { href: '/profile/order', label: '订单' },
+  { href: '/profile/back', label: '回兑' },
+  { href: '/profile/finance/withdraw', label: '财务' },
+  { href: '/profile/settings/info', label: '设置' },
+];
+
+const FINANCE_TABS = [
+  { href: '/profile/finance/withdraw', label: '申请提现' },
+  { href: '/profile/finance/withdrawals', label: '提现记录' },
+  { href: '/profile/finance/transactions', label: '资金明细' },
+];
+
+const SETTINGS_TABS = [
+  { href: '/profile/settings/info', label: '个人信息' },
+  { href: '/profile/settings/verify', label: '实名认证' },
+  { href: '/profile/settings/password', label: '修改密码' },
+  { href: '/profile/settings/bank', label: '收款账户' },
+  { href: '/profile/settings/address', label: '收货地址' },
 ];
 
 export default function ProfileLayout({ children }: { children: React.ReactNode }) {
@@ -53,7 +90,11 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
   const router = useRouter();
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center"><span className="text-gray-400">加载中...</span></div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--surface-2)]">
+        <span className="text-[13px] text-[var(--ink-3)]">加载中...</span>
+      </div>
+    );
   }
 
   if (!user) {
@@ -63,101 +104,183 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
 
   const isActive = (href: string) => {
     if (href === '/profile') return pathname === '/profile';
-    return pathname.startsWith(href);
+    return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const handleLogout = async () => {
+    if (confirm('确定要退出登录吗？')) {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      router.push('/');
+    }
+  };
+
+  const verified = user.verifyStatus === 'verified';
+  const initial = user.username.slice(0, 1).toUpperCase();
+  const subTabs = pathname.startsWith('/profile/finance')
+    ? FINANCE_TABS
+    : pathname.startsWith('/profile/settings')
+      ? SETTINGS_TABS
+      : null;
+
   return (
-    <div className="min-h-screen bg-[#F5F7FA]">
-      {/* Top bar */}
-      <div className="bg-gradient-to-r from-[#1890FF] to-[#00D4FF]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-2">
-              <Image src="/images/logo.png" alt="抖音电商" width={100} height={26} className="h-6 w-auto brightness-0 invert" priority />
+    <div className="flex min-h-screen flex-col bg-[var(--surface-2)]">
+      {/* 顶部导航 */}
+      <header className="sticky top-0 z-40 border-b border-[var(--hairline)] bg-white/95 backdrop-blur">
+        <div className="dq-container flex h-16 items-center justify-between gap-4">
+          <div className="flex items-center gap-8">
+            <Link href="/" className="flex shrink-0 items-center">
+              <Image src="/images/logo.png" alt="抖音电商" width={140} height={40} className="h-7 w-auto" priority />
             </Link>
-            <div className="hidden md:flex items-center gap-4 text-white/80 text-sm">
-              <Link href="/" className="hover:text-white transition-colors">首页</Link>
-              <Link href="/cart" className="hover:text-white transition-colors">购物车</Link>
-              <Link href="/profile/order" className="hover:text-white transition-colors">我的订单</Link>
-              <Link href="/profile/back" className="hover:text-white transition-colors">快捷回兑</Link>
-            </div>
+            <nav className="hidden items-center gap-6 text-[13px] lg:flex">
+              <Link href="/" className="flex items-center gap-1.5 text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">
+                <HomeIcon className="w-4 h-4" />
+                首页
+              </Link>
+              <Link href="/cart" className="flex items-center gap-1.5 text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">
+                <ShoppingCartIcon className="w-4 h-4" />
+                购物车
+              </Link>
+              <Link href="/profile/order" className="text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">我的订单</Link>
+              <Link href="/profile/back" className="text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">快捷回兑</Link>
+              <Link href="/announcements" className="flex items-center gap-1.5 text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">
+                <AnnounceIcon className="w-4 h-4" />
+                公告中心
+              </Link>
+            </nav>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline text-white/60 text-sm">{user?.username}</span>
-            <Link href="/" className="text-white/80 text-sm hover:text-white transition-colors px-3 py-1.5 rounded-full border border-white/20 hover:bg-white/10">
-              返回首页
+
+          <div className="flex items-center gap-2">
+            <Link href="/profile" className="hidden items-center gap-2 sm:flex">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[11px] font-semibold text-[var(--brand)]">
+                {initial}
+              </span>
+              <span className="max-w-[120px] truncate text-[13px] text-[var(--ink-2)]">{user.username}</span>
             </Link>
+            <button onClick={handleLogout} className="dq-btn dq-btn-ghost dq-btn-sm" title="退出登录">
+              <LogoutIcon className="w-4 h-4" />
+              <span className="hidden sm:inline">退出</span>
+            </button>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-6">
-        <div className="flex gap-6">
-          {/* Left sidebar - desktop */}
-          <div className="hidden md:block w-[220px] flex-shrink-0">
-            <div className="bg-white rounded-2xl shadow-sm overflow-hidden sticky top-20">
-              {menuItems.map((section) => (
-                <div key={section.section}>
-                  <div className="px-4 py-2.5 bg-gray-50/80 border-b border-gray-100">
-                    <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{section.section}</h3>
+      {/* 主体 */}
+      <div className="dq-container flex-1 py-5 md:py-7">
+        <div className="flex items-start gap-5 lg:gap-6">
+          {/* 桌面端侧边导航 */}
+          <aside className="hidden w-[232px] shrink-0 md:block">
+            <div className="dq-card sticky top-[88px] overflow-hidden">
+              <div className="flex items-center gap-3 border-b border-[var(--hairline)] px-4 py-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-sm font-semibold text-[var(--brand)]">
+                  {initial}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-[var(--ink)]">{user.username}</div>
+                  <div className="mt-1">
+                    {verified ? (
+                      <span className="dq-badge dq-badge-brand">已实名</span>
+                    ) : (
+                      <span className="dq-badge dq-badge-gray">未实名</span>
+                    )}
                   </div>
-                  <ul>
-                    {section.items.map((item) => (
-                      <li key={item.href}>
-                        <Link href={item.href}
-                          className={`flex items-center gap-2.5 px-4 py-3 text-sm border-b border-gray-50 transition-all ${
-                            isActive(item.href) ? 'text-[#1890FF] bg-blue-50/80 font-medium border-l-2 border-l-[#1890FF]' : 'text-gray-600 hover:text-[#1890FF] hover:bg-blue-50/50'
-                          }`}>
-                          <span className={isActive(item.href) ? 'text-[#1890FF]' : 'text-gray-400'}>{item.icon}</span>
-                          {item.label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
-              ))}
-              {/* Logout button */}
-              <div className="px-4 py-3 border-t border-gray-100">
-                <button
-                  onClick={async () => {
-                    if (confirm('确定要退出登录吗？')) {
-                      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-                      router.push('/');
-                    }
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+              </div>
+
+              <div className="px-2 py-2">
+                {MENU_GROUPS.map((group) => (
+                  <div key={group.title} className="pb-1">
+                    <h3 className="px-3 pb-1 pt-2.5 text-[11px] font-medium text-[var(--ink-4)]">{group.title}</h3>
+                    <ul className="space-y-0.5">
+                      {group.items.map((item) => {
+                        const active = isActive(item.href);
+                        return (
+                          <li key={item.href}>
+                            <Link
+                              href={item.href}
+                              className={`relative flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] transition-colors ${
+                                active
+                                  ? 'bg-[var(--brand-soft)] font-medium text-[var(--brand)]'
+                                  : 'text-[var(--ink-2)] hover:bg-[var(--surface-3)] hover:text-[var(--brand)]'
+                              }`}
+                            >
+                              {active && (
+                                <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--brand)]" />
+                              )}
+                              <span className={active ? 'text-[var(--brand)]' : 'text-[var(--ink-4)]'}>{item.icon}</span>
+                              {item.label}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-[var(--hairline)] px-2 py-2">
+                <Link
+                  href="/"
+                  className="flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] text-[var(--ink-3)] transition-colors hover:bg-[var(--surface-3)] hover:text-[var(--brand)]"
                 >
-                  <LogoutIcon className="w-4 h-4" />
-                  退出登录
-                </button>
+                  <HomeIcon className="w-4 h-4 text-[var(--ink-4)]" />
+                  返回商城首页
+                </Link>
               </div>
             </div>
-          </div>
+          </aside>
 
-          {/* Main content */}
-          <div className="flex-1 min-w-0">
-            {/* Mobile tabs */}
-            <div className="md:hidden mb-4 bg-white rounded-2xl shadow-sm overflow-x-auto scrollbar-hide">
-              <div className="flex px-1">
-                <Link href="/profile" className={`px-3 py-2.5 text-xs whitespace-nowrap ${pathname === '/profile' ? 'text-[#1890FF] font-bold border-b-2 border-[#1890FF]' : 'text-gray-500'}`}>个人中心</Link>
-                <Link href="/profile/order" className={`px-3 py-2.5 text-xs whitespace-nowrap ${pathname.startsWith('/profile/order') ? 'text-[#1890FF] font-bold border-b-2 border-[#1890FF]' : 'text-gray-500'}`}>我的订单</Link>
-                <Link href="/profile/back" className={`px-3 py-2.5 text-xs whitespace-nowrap ${pathname.startsWith('/profile/back') ? 'text-[#1890FF] font-bold border-b-2 border-[#1890FF]' : 'text-gray-500'}`}>快捷回兑</Link>
-                <Link href="/profile/finance/deposit" className={`px-3 py-2.5 text-xs whitespace-nowrap ${pathname.startsWith('/profile/finance') ? 'text-[#1890FF] font-bold border-b-2 border-[#1890FF]' : 'text-gray-500'}`}>财务</Link>
-                <Link href="/profile/settings/info" className={`px-3 py-2.5 text-xs whitespace-nowrap ${pathname.startsWith('/profile/settings') ? 'text-[#1890FF] font-bold border-b-2 border-[#1890FF]' : 'text-gray-500'}`}>设置</Link>
+          {/* 内容区 */}
+          <main className="min-w-0 flex-1">
+            {/* 移动端顶部 Tab */}
+            <div className="mb-4 md:hidden">
+              <div className="flex gap-1.5 overflow-x-auto scrollbar-hide">
+                {PRIMARY_TABS.map((tab) => {
+                  const active = isActive(tab.href);
+                  return (
+                    <Link
+                      key={tab.href}
+                      href={tab.href}
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] transition-colors ${
+                        active
+                          ? 'bg-[var(--brand)] font-medium text-white'
+                          : 'border border-[var(--hairline)] bg-white text-[var(--ink-3)]'
+                      }`}
+                    >
+                      {tab.label}
+                    </Link>
+                  );
+                })}
               </div>
+              {subTabs && (
+                <div className="mt-2 flex gap-1.5 overflow-x-auto scrollbar-hide">
+                  {subTabs.map((tab) => {
+                    const active = isActive(tab.href);
+                    return (
+                      <Link
+                        key={tab.href}
+                        href={tab.href}
+                        className={`shrink-0 rounded-full px-3 py-1 text-xs transition-colors ${
+                          active
+                            ? 'bg-[var(--brand-soft)] font-medium text-[var(--brand)]'
+                            : 'text-[var(--ink-3)]'
+                        }`}
+                      >
+                        {tab.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm">
-              {children}
-            </div>
-          </div>
+            {children}
+          </main>
         </div>
       </div>
 
-      {/* Mobile bottom nav */}
       <Footer />
       <BottomNav active="me" />
-      <div className="md:hidden h-16" />
+      <div className="h-14 md:hidden" />
     </div>
   );
 }

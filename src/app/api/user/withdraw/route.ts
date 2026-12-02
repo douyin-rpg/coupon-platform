@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { verifyAuth } from "@/lib/auth";
+import { adjustBalance } from "@/lib/balance";
 import bcrypt from "bcryptjs";
 
 function getClientIP(request: NextRequest): string {
@@ -93,20 +94,19 @@ export async function POST(request: NextRequest) {
 			return NextResponse.json({ error: "提现金额过小，扣除手续费后无可提现余额" }, { status: 400 });
 		}
 
-		// 原子扣减余额（使用gte条件防止并发超额扣减）
-		const newBalance = (currentBalance - numAmount).toFixed(2);
-		const { error: updateError, count: updateCount } = await supabase
-			.from("users")
-			.update({ balance: newBalance })
-			.eq("id", userId)
-			.gte("balance", numAmount);
-
-		if (updateError) {
-			return NextResponse.json({ error: "余额扣减失败" }, { status: 500 });
+		// 原子预扣余额：乐观 CAS（读余额 → 以旧值为条件更新 → 0 行重试），杜绝并发下“一次扣款多笔提现”
+		const deductResult = await adjustBalance(supabase, userId, -numAmount);
+		if (!deductResult.success) {
+			if (deductResult.failure === "insufficient_balance") {
+				return NextResponse.json({ error: "余额不足" }, { status: 400 });
+			}
+			console.error(
+				`[withdraw] 预扣余额失败 userId=${userId} amount=${numAmount}:`,
+				deductResult.message
+			);
+			return NextResponse.json({ error: "余额扣减失败，请重试" }, { status: 500 });
 		}
-		if (updateCount === 0) {
-			return NextResponse.json({ error: "余额不足" }, { status: 400 });
-		}
+		const newBalance = deductResult.balance;
 
 		// 创建提现记录（payment_account 为 NOT NULL 字段，必须提供，取绑定收款账户信息）
 		const paymentAccount =
@@ -131,8 +131,15 @@ export async function POST(request: NextRequest) {
 			.single();
 
 		if (wError) {
-			// 回滚余额
-			await supabase.from("users").update({ balance: user.balance }).eq("id", userId);
+			// 提现记录创建失败：把预扣的钱加回去（补偿失败必须留痕，避免资金不一致）
+			console.error(`[withdraw] 创建提现记录失败 userId=${userId} amount=${numAmount}:`, wError);
+			const rollback = await adjustBalance(supabase, userId, numAmount);
+			if (!rollback.success) {
+				console.error(
+					`[withdraw] 补偿失败：提现记录创建失败且余额回滚失败，需人工核对 userId=${userId} amount=${numAmount}:`,
+					rollback.message
+				);
+			}
 
 			// 识别线上库常见问题（表/字段缺失、schema cache 未刷新），给出可操作提示
 			const raw = `${wError.message || ""} ${wError.details || ""}`;
@@ -149,26 +156,55 @@ export async function POST(request: NextRequest) {
 			return NextResponse.json({ error: "提现申请失败" }, { status: 500 });
 		}
 
-		// 写入资金明细流水（提现申请，扣减预扣金额）
+		// 写入资金明细流水（提现申请，扣减预扣金额）；失败则逆序补偿：删除提现记录 + 退回余额
 		const txnNo = `TXN${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-		await supabase.from("transaction_logs").insert({
+		const { error: txnError } = await supabase.from("transaction_logs").insert({
 			user_id: userId,
 			type: "withdraw",
 			amount: -numAmount,
-			balance_after: parseFloat(newBalance),
+			balance_after: newBalance,
 			description: `提现申请 ${numAmount.toFixed(2)}元（手续费 ${fee.toFixed(2)}元，预计到账 ${actualAmount.toFixed(2)}元）`,
 			transaction_no: txnNo,
 			reference_type: "withdrawal",
 			reference_id: withdrawal.id,
 		});
 
-		// 写入后台通知（强通知）
-		await supabase.from("admin_notifications").insert({
+		if (txnError) {
+			console.error(
+				`[withdraw] 写入资金流水失败 userId=${userId} withdrawalId=${withdrawal.id}:`,
+				txnError
+			);
+			// 逆序补偿：先删除提现记录，再退回预扣金额
+			const { error: deleteError } = await supabase
+				.from("withdrawals")
+				.delete()
+				.eq("id", withdrawal.id);
+			if (deleteError) {
+				console.error(
+					`[withdraw] 补偿失败：删除提现记录失败 withdrawalId=${withdrawal.id}，需人工核对:`,
+					deleteError
+				);
+			}
+			const rollback = await adjustBalance(supabase, userId, numAmount);
+			if (!rollback.success) {
+				console.error(
+					`[withdraw] 补偿失败：退回预扣金额失败 userId=${userId} amount=${numAmount}，需人工核对:`,
+					rollback.message
+				);
+			}
+			return NextResponse.json({ error: "提现申请失败，请重试" }, { status: 500 });
+		}
+
+		// 写入后台通知（强通知，失败不影响资金，仅记录日志）
+		const { error: notifyError } = await supabase.from("admin_notifications").insert({
 			type: "withdrawal",
 			title: "新提现申请",
 			content: `用户申请提现 ¥${actualAmount.toFixed(2)}（含手续费 ¥${fee.toFixed(2)}），等待审核`,
 			is_read: false,
 		});
+		if (notifyError) {
+			console.error(`[withdraw] 写入后台通知失败 withdrawalId=${withdrawal.id}:`, notifyError);
+		}
 
 		return NextResponse.json({ success: true, withdrawal: { ...withdrawal, fee: fee.toFixed(2), actual_amount: actualAmount.toFixed(2) } });
 	} catch (error: unknown) {

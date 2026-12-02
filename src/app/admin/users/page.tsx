@@ -159,22 +159,28 @@ export default function AdminUsersPage() {
   };
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">用户管理</h1>
-        <span className="text-sm text-gray-500">共 {users.length} 位用户</span>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">用户管理</h1>
+          <p className="admin-page-sub">查看用户资料、资金与账号状态</p>
         </div>
+        <div className="admin-page-actions">
+          <span className="dq-badge dq-badge-gray dq-badge-lg">共 {users.length} 位用户</span>
+        </div>
+      </div>
 
         {message && (
-          <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+          <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
             {message.text}
           </div>
         )}
 
-        <div className="bg-white rounded-xl shadow-sm overflow-x-auto">
-          <table className="w-full min-w-[900px]">
+        <div className="dq-card overflow-x-auto">
+          <div className="admin-table-wrap">
+          <table className="w-full min-w-[980px]">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
+              <tr className="border-b border-[var(--hairline)]">
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">用户名</th>
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">姓名</th>
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">状态</th>
@@ -187,29 +193,29 @@ export default function AdminUsersPage() {
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} className="border-b border-gray-50 hover:bg-gray-50 transition">
-                  <td className="px-3 py-3 text-sm font-medium">{u.username}</td>
-                  <td className="px-3 py-3 text-sm text-gray-600">{u.real_name}</td>
+                <tr key={u.id} className="transition-colors">
+                  <td className="px-3 py-3 text-[13px] font-medium">{u.username}</td>
+                  <td className="px-3 py-3 text-[13px] text-gray-600">{u.real_name}</td>
                   <td className="px-3 py-3">
                     <div className="flex flex-col gap-1">
                       {u.verify_status === 'verified' ? (
-                        <span className="text-xs bg-green-50 text-green-600 px-2 py-0.5 rounded-full w-fit">已认证</span>
+                        <span className="dq-badge dq-badge-brand w-fit">已认证</span>
                       ) : u.verify_status === 'pending' ? (
-                        <span className="text-xs bg-yellow-50 text-yellow-600 px-2 py-0.5 rounded-full w-fit">审核中</span>
+                        <span className="dq-badge dq-badge-gray w-fit">审核中</span>
                       ) : (
-                        <span className="text-xs bg-gray-100 text-gray-400 px-2 py-0.5 rounded-full w-fit">未认证</span>
+                        <span className="dq-badge dq-badge-gray w-fit">未认证</span>
                       )}
                       <div className="flex gap-1">
-                        {u.login_frozen && <span className="text-xs bg-red-50 text-red-600 px-1.5 py-0.5 rounded">登录冻结</span>}
-                        {u.funds_frozen && <span className="text-xs bg-orange-50 text-orange-600 px-1.5 py-0.5 rounded">资金冻结</span>}
+                        {u.login_frozen && <span className="dq-badge dq-badge-red">登录冻结</span>}
+                        {u.funds_frozen && <span className="dq-badge dq-badge-red">资金冻结</span>}
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-3 text-sm font-medium tabular-nums">¥{parseFloat(u.balance).toFixed(2)}</td>
+                  <td className="px-3 py-3 text-[13px] font-semibold tabular-nums">¥{parseFloat(u.balance).toFixed(2)}</td>
                   <td className="px-3 py-3">
-                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">{u.credit_score ?? 500}</span>
+                    <span className="dq-badge dq-badge-gray">{u.credit_score ?? 500}</span>
                   </td>
-                  <td className="px-3 py-3 text-xs text-gray-400">
+                  <td className="px-3 py-3 text-[12px] text-gray-400">
                     <div>
                       {u.last_login_ip || '-'}
                       {u.last_login_ip && ipGeo[u.last_login_ip] && (
@@ -234,34 +240,34 @@ export default function AdminUsersPage() {
                     )}
                   </td>
                   <td className="px-3 py-3 text-right">
-                    <div className="flex gap-1 justify-end flex-wrap">
+                    <div className="flex flex-wrap justify-end gap-1.5">
                       <button
                         onClick={() => { setSelectedUser(u); setDetailOpen(true); }}
-                        className="text-xs text-gray-600 hover:text-gray-800 px-2 py-1 hover:bg-gray-100 rounded transition"
+                        className="dq-btn dq-btn-sm dq-btn-outline"
                       >
                         详情
                       </button>
                       <button
                         onClick={() => toggleFreeze(u.id, 'login_frozen', u.login_frozen)}
-                        className={`text-xs px-2 py-1 rounded transition ${u.login_frozen ? 'text-green-600 hover:bg-green-50' : 'text-red-600 hover:bg-red-50'}`}
+                        className={`dq-btn dq-btn-sm ${u.login_frozen ? 'dq-btn-outline' : 'dq-btn-danger'}`}
                       >
                         {u.login_frozen ? '解冻登录' : '冻结登录'}
                       </button>
                       <button
                         onClick={() => toggleFreeze(u.id, 'funds_frozen', u.funds_frozen)}
-                        className={`text-xs px-2 py-1 rounded transition ${u.funds_frozen ? 'text-green-600 hover:bg-green-50' : 'text-orange-600 hover:bg-orange-50'}`}
+                        className={`dq-btn dq-btn-sm ${u.funds_frozen ? 'dq-btn-outline' : 'dq-btn-danger'}`}
                       >
                         {u.funds_frozen ? '解冻资金' : '冻结资金'}
                       </button>
                       <button
                         onClick={() => { setSelectedUser(u); setActionType('add_balance'); setNewValue(''); setActionOpen(true); }}
-                        className="text-xs text-green-600 hover:text-green-800 px-2 py-1 hover:bg-green-50 rounded transition"
+                        className="dq-btn dq-btn-sm dq-btn-primary"
                       >
                         充值
                       </button>
                       <button
                         onClick={() => { setSelectedUser(u); setActionType('deduct_balance'); setNewValue(''); setActionOpen(true); }}
-                        className="text-xs text-red-600 hover:text-red-800 px-2 py-1 hover:bg-red-50 rounded transition"
+                        className="dq-btn dq-btn-sm dq-btn-danger"
                       >
                         扣款
                       </button>
@@ -271,8 +277,9 @@ export default function AdminUsersPage() {
               ))}
             </tbody>
           </table>
+          </div>
           {users.length === 0 && (
-            <div className="py-12 text-center text-gray-400">暂无注册用户</div>
+            <div className="py-14 text-center text-[13px] text-[var(--ink-4)]">暂无注册用户</div>
           )}
         </div>
 
@@ -286,12 +293,12 @@ export default function AdminUsersPage() {
           {selectedUser && (
             <div className="space-y-4 py-2 text-sm">
               {/* 基本信息 */}
-              <div className="bg-gray-50 rounded-xl p-4 space-y-3">
+              <div className="rounded-xl bg-[var(--surface-2)] p-4 space-y-3">
                 <h4 className="font-semibold text-gray-700">基本信息</h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div><span className="text-gray-400">用户名：</span>{selectedUser.username}</div>
                   <div><span className="text-gray-400">真实姓名：</span>{selectedUser.real_name}</div>
-                  <div><span className="text-gray-400">余额：</span><span className="font-medium text-[#1890FF]">¥{parseFloat(selectedUser.balance).toFixed(2)}</span></div>
+                  <div><span className="text-gray-400">余额：</span><span className="font-semibold text-[var(--brand)]">¥{parseFloat(selectedUser.balance).toFixed(2)}</span></div>
                   <div><span className="text-gray-400">信用分：</span>{selectedUser.credit_score ?? 500}</div>
                   <div><span className="text-gray-400">注册时间：</span>{new Date(selectedUser.created_at).toLocaleString()}</div>
                   <div><span className="text-gray-400">在线状态：</span>
@@ -305,7 +312,7 @@ export default function AdminUsersPage() {
               </div>
 
               {/* 认证信息 */}
-              <div className="bg-gray-50 rounded-xl p-4 space-y-3">
+              <div className="rounded-xl bg-[var(--surface-2)] p-4 space-y-3">
                 <h4 className="font-semibold text-gray-700">认证信息</h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div><span className="text-gray-400">认证状态：</span>
@@ -362,7 +369,7 @@ export default function AdminUsersPage() {
               </div>
 
               {/* 密码信息 */}
-              <div className="bg-gray-50 rounded-xl p-4 space-y-3">
+              <div className="rounded-xl bg-[var(--surface-2)] p-4 space-y-3">
                 <h4 className="font-semibold text-gray-700">密码信息</h4>
                 <div className="grid grid-cols-1 gap-3">
                   <div className="flex items-center justify-between">
@@ -383,7 +390,7 @@ export default function AdminUsersPage() {
               </div>
 
               {/* IP和登录信息 */}
-              <div className="bg-gray-50 rounded-xl p-4 space-y-3">
+              <div className="rounded-xl bg-[var(--surface-2)] p-4 space-y-3">
                 <h4 className="font-semibold text-gray-700">登录信息</h4>
                 <div className="grid grid-cols-1 gap-3">
                   <div><span className="text-gray-400">注册IP：</span>{selectedUser.register_ip || '未知'} {selectedUser.register_ip && ipGeo[selectedUser.register_ip] && <span className="text-blue-500 text-xs ml-1">({ipGeo[selectedUser.register_ip]})</span>}</div>
@@ -393,25 +400,25 @@ export default function AdminUsersPage() {
               </div>
 
               {/* 限制状态 */}
-              <div className="bg-gray-50 rounded-xl p-4 space-y-3">
+              <div className="rounded-xl bg-[var(--surface-2)] p-4 space-y-3">
                 <h4 className="font-semibold text-gray-700">限制状态</h4>
                 <div className="flex gap-3">
-                  <div className={`flex-1 rounded-lg p-3 text-center ${selectedUser.login_frozen ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
+                  <div className={`flex-1 rounded-lg p-3 text-center ${selectedUser.login_frozen ? 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]' : 'bg-[var(--brand-soft)] text-[var(--brand)]'}`}>
                     <div className="text-lg font-bold">{selectedUser.login_frozen ? '已冻结' : '正常'}</div>
                     <div className="text-xs mt-1">登录状态</div>
                     <button
                       onClick={() => toggleFreeze(selectedUser.id, 'login_frozen', selectedUser.login_frozen)}
-                      className={`mt-2 text-xs px-3 py-1 rounded-lg transition ${selectedUser.login_frozen ? 'bg-green-500 text-white hover:bg-green-600' : 'bg-red-500 text-white hover:bg-red-600'}`}
+                      className={`dq-btn dq-btn-sm mt-2 ${selectedUser.login_frozen ? 'dq-btn-primary' : 'dq-btn-danger'}`}
                     >
                       {selectedUser.login_frozen ? '解冻登录' : '冻结登录'}
                     </button>
                   </div>
-                  <div className={`flex-1 rounded-lg p-3 text-center ${selectedUser.funds_frozen ? 'bg-orange-50 text-orange-600' : 'bg-green-50 text-green-600'}`}>
+                  <div className={`flex-1 rounded-lg p-3 text-center ${selectedUser.funds_frozen ? 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]' : 'bg-[var(--brand-soft)] text-[var(--brand)]'}`}>
                     <div className="text-lg font-bold">{selectedUser.funds_frozen ? '已冻结' : '正常'}</div>
                     <div className="text-xs mt-1">资金状态</div>
                     <button
                       onClick={() => toggleFreeze(selectedUser.id, 'funds_frozen', selectedUser.funds_frozen)}
-                      className={`mt-2 text-xs px-3 py-1 rounded-lg transition ${selectedUser.funds_frozen ? 'bg-green-500 text-white hover:bg-green-600' : 'bg-orange-500 text-white hover:bg-orange-600'}`}
+                      className={`dq-btn dq-btn-sm mt-2 ${selectedUser.funds_frozen ? 'dq-btn-primary' : 'dq-btn-danger'}`}
                     >
                       {selectedUser.funds_frozen ? '解冻资金' : '冻结资金'}
                     </button>
@@ -421,12 +428,12 @@ export default function AdminUsersPage() {
 
               {/* 快捷操作 */}
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => { setDetailOpen(false); setActionType('reset_login_password'); setNewValue(''); setActionOpen(true); }} className="p-2 text-xs bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition">重置登录密码</button>
-                <button onClick={() => { setDetailOpen(false); setActionType('reset_payment_password'); setNewValue(''); setActionOpen(true); }} className="p-2 text-xs bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100 transition">重置支付密码</button>
-                <button onClick={() => { setDetailOpen(false); setActionType('add_balance'); setNewValue(''); setRechargeType(''); setActionOpen(true); }} className="p-2 text-xs bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition">充值余额</button>
-                <button onClick={() => { setDetailOpen(false); setActionType('deduct_balance'); setNewValue(''); setActionOpen(true); }} className="p-2 text-xs bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition">扣款</button>
-                <button onClick={() => { setDetailOpen(false); setActionType('send_red_packet'); setNewValue(''); setRechargeType(''); setNote(''); setActionOpen(true); }} className="p-2 text-xs bg-pink-50 text-pink-600 rounded-lg hover:bg-pink-100 transition"> 发红包</button>
-                <button onClick={() => { setDetailOpen(false); setActionType('update_credit_score'); setNewValue(String(selectedUser.credit_score ?? 500)); setActionOpen(true); }} className="p-2 text-xs bg-purple-50 text-purple-600 rounded-lg hover:bg-purple-100 transition col-span-2">修改信用分</button>
+                <button onClick={() => { setDetailOpen(false); setActionType('reset_login_password'); setNewValue(''); setActionOpen(true); }} className="dq-btn dq-btn-sm dq-btn-outline">重置登录密码</button>
+                <button onClick={() => { setDetailOpen(false); setActionType('reset_payment_password'); setNewValue(''); setActionOpen(true); }} className="dq-btn dq-btn-sm dq-btn-outline">重置支付密码</button>
+                <button onClick={() => { setDetailOpen(false); setActionType('add_balance'); setNewValue(''); setRechargeType(''); setActionOpen(true); }} className="dq-btn dq-btn-sm dq-btn-primary">充值余额</button>
+                <button onClick={() => { setDetailOpen(false); setActionType('deduct_balance'); setNewValue(''); setActionOpen(true); }} className="dq-btn dq-btn-sm dq-btn-danger">扣款</button>
+                <button onClick={() => { setDetailOpen(false); setActionType('send_red_packet'); setNewValue(''); setRechargeType(''); setNote(''); setActionOpen(true); }} className="dq-btn dq-btn-sm dq-btn-soft">发红包</button>
+                <button onClick={() => { setDetailOpen(false); setActionType('update_credit_score'); setNewValue(String(selectedUser.credit_score ?? 500)); setActionOpen(true); }} className="dq-btn dq-btn-sm dq-btn-outline col-span-2">修改信用分</button>
               </div>
             </div>
           )}
@@ -503,11 +510,7 @@ export default function AdminUsersPage() {
               <p className="text-xs text-red-500 bg-red-50 p-2 rounded-lg">{message.text}</p>
             )}
             <button
-              className="w-full py-3 rounded-xl text-sm font-bold text-white transition-all active:scale-[0.97] disabled:opacity-50"
-              style={{
-                background: (loading || !newValue) ? '#ccc' : actionType.includes('deduct') ? '#DC2626' : 'linear-gradient(135deg, #1890FF, #00D4FF)',
-                color: (loading || !newValue) ? '#999' : '#fff',
-              }}
+              className={`dq-btn w-full ${actionType.includes('deduct') ? 'dq-btn-danger' : 'dq-btn-primary'}`}
               onClick={handleAction}
               disabled={loading || !newValue}
             >

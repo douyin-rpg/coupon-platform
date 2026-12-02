@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { verifyAuth } from "@/lib/auth";
 
-// 中国身份证号码校验（格式校验）
+// 中国身份证号码校验（格式 + 校验位）
 function isValidChineseID(id: string): boolean {
-  // 18位：前17位数字，最后一位数字或X/x
   if (!/^\d{17}[\dXx]$/.test(id)) return false;
-  return true;
+  const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+  const checkCodes = ["1", "0", "X", "9", "8", "7", "6", "5", "4", "3", "2"];
+  let sum = 0;
+  for (let i = 0; i < 17; i += 1) sum += Number(id[i]) * weights[i];
+  return checkCodes[sum % 11] === id[17].toUpperCase();
 }
 
 // 提交实名认证
@@ -42,6 +45,10 @@ export async function POST(request: NextRequest) {
 
   if (!id_card_name || !id_card || !id_card_front || !id_card_back) {
     return NextResponse.json({ error: "请填写完整信息并上传身份证正反面照片" }, { status: 400 });
+  }
+
+  if (!/^[\u4e00-\u9fa5·\s]{2,20}$/.test(String(id_card_name).trim())) {
+    return NextResponse.json({ error: "真实姓名格式不正确" }, { status: 400 });
   }
 
   // 校验身份证号

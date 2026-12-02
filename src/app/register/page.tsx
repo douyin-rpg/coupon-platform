@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { HeadphoneIcon } from '@/components/icons';
+import { HeadphoneIcon, CheckCircleIcon } from '@/components/icons';
 
 export default function RegisterPage() {
   const [username, setUsername] = useState('');
@@ -28,26 +28,13 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
-    if (password.length < 6) {
-      setError('登录密码至少6位');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('两次输入的登录密码不一致');
-      return;
-    }
-    if (payPassword.length < 6) {
-      setError('支付密码至少6位');
-      return;
-    }
-    if (payPassword !== confirmPayPassword) {
-      setError('两次输入的支付密码不一致');
-      return;
-    }
-    if (!inviteCode) {
-      setError('请输入注册码');
-      return;
-    }
+    if (!username.trim()) { setError('请输入用户名'); return; }
+    if (!realName.trim()) { setError('请输入真实姓名'); return; }
+    if (password.length < 6) { setError('登录密码至少 6 位'); return; }
+    if (password !== confirmPassword) { setError('两次输入的登录密码不一致'); return; }
+    if (!/^\d{6}$/.test(payPassword)) { setError('支付密码需为 6 位数字'); return; }
+    if (payPassword !== confirmPayPassword) { setError('两次输入的支付密码不一致'); return; }
+    if (!inviteCode.trim()) { setError('请输入注册码'); return; }
 
     setLoading(true);
     try {
@@ -64,9 +51,7 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        // 注册成功，显示成功弹窗
         setShowSuccess(true);
-        // 2秒后自动登录
         setTimeout(async () => {
           try {
             const loginRes = await fetch('/api/auth/login', {
@@ -75,16 +60,11 @@ export default function RegisterPage() {
               body: JSON.stringify({ username, password }),
             });
             const loginData = await loginRes.json();
-            if (loginRes.ok && loginData.success) {
-              window.location.href = '/';
-            } else {
-              // 自动登录失败，跳转到登录页
-              window.location.href = '/login';
-            }
+            window.location.href = loginRes.ok && loginData.success ? '/' : '/login';
           } catch {
             window.location.href = '/login';
           }
-        }, 2000);
+        }, 1800);
       } else {
         setError(data.error || '注册失败');
       }
@@ -96,106 +76,89 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#0A1628] via-[#132742] to-[#F5F7FA] flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Floating orbs */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute w-64 h-64 rounded-full opacity-20 blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(0,212,255,0.4) 0%, rgba(0,212,255,0) 70%)', top: '5%', right: '15%', animation: 'float-orb-1 8s ease-in-out infinite' }} />
-        <div className="absolute w-48 h-48 rounded-full opacity-15 blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(123,97,255,0.4) 0%, rgba(123,97,255,0) 70%)', bottom: '20%', left: '10%', animation: 'float-orb-2 10s ease-in-out infinite' }} />
-      </div>
+    <div className="flex min-h-screen flex-col bg-[var(--section-grad)]">
+      {/* 顶部导航（官网同款） */}
+      <header className="dq-container flex h-[66px] items-center justify-between">
+        <Link href="/" className="flex items-center">
+          <Image src="/images/logo.png" alt="抖音电商" width={140} height={40} className="h-7 w-auto md:h-8" priority />
+        </Link>
+        <Link href="/login" className="dq-btn dq-btn-outline dq-btn-nav">已有账号登录</Link>
+      </header>
 
-      <div className="w-full max-w-md relative z-10">
-        {/* Logo */}
-        <div className="text-center mb-6">
-          <div className="mx-auto mb-4 flex justify-center">
-            <Image src="/images/logo.png" alt="抖音电商" width={160} height={42} className="h-10 w-auto" priority />
-          </div>
-          <h1 className="text-2xl font-bold text-white">注册账号</h1>
-        </div>
-
-        {/* Register Form */}
-        <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl p-6">
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">用户名</label>
-              <input type="text" value={username} onChange={(e) => setUsername(e.target.value)}
-                placeholder="请输入用户名" required
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF]" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">真实姓名</label>
-              <input type="text" value={realName} onChange={(e) => setRealName(e.target.value)}
-                placeholder="请输入真实姓名" required
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF]" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">登录密码</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                placeholder="请输入登录密码(至少6位)" required
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF]" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">确认登录密码</label>
-              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="请再次输入登录密码" required
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF]" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">支付密码</label>
-              <input type="password" value={payPassword} onChange={(e) => setPayPassword(e.target.value)}
-                placeholder="请输入支付密码(至少6位)" required
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF]" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">确认支付密码</label>
-              <input type="password" value={confirmPayPassword} onChange={(e) => setConfirmPayPassword(e.target.value)}
-                placeholder="请再次输入支付密码" required
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF]" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">注册码</label>
-              <input type="text" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)}
-                placeholder="请输入注册码" required
-                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF]" />
-            </div>
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-600 text-sm p-2.5 rounded-xl">{error}</div>
-            )}
-
-            <button type="submit" disabled={loading}
-              className="w-full py-3 bg-gradient-to-r from-[#1890FF] to-[#00D4FF] text-white rounded-xl text-sm font-bold disabled:opacity-50 transition-all active:scale-[0.97] hover:shadow-lg">
-              {loading ? '注册中...' : '注册'}
-            </button>
-          </form>
-
-          <div className="mt-4 text-center">
-            <span className="text-sm text-gray-500">已有账号？</span>
-            <Link href="/login" className="text-sm text-[#1890FF] font-medium ml-1">去登录</Link>
+      <main className="dq-container flex flex-1 items-start justify-center py-8 md:py-12">
+        <div className="w-full max-w-2xl">
+          <div className="mb-6 text-center">
+            <h1 className="text-2xl font-semibold text-[var(--ink)]">注册账号</h1>
+            <p className="mt-1.5 text-[13px] text-[var(--ink-3)]">注册需填写邀请注册码，完成实名认证后方可参与抢券</p>
           </div>
 
-          <div className="mt-3 text-center">
-            <a href={customerServiceUrl} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-[#1890FF]/70 hover:text-[#1890FF] transition-colors">
-              <HeadphoneIcon className="w-4 h-4" />
-              在线客服
-            </a>
+          <div className="dq-card p-6 md:p-8">
+            <form onSubmit={handleSubmit}>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label htmlFor="reg-username" className="dq-label">用户名</label>
+                  <input id="reg-username" type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="请输入用户名" autoComplete="username" required className="dq-input mt-1.5" />
+                </div>
+                <div>
+                  <label htmlFor="reg-realname" className="dq-label">真实姓名</label>
+                  <input id="reg-realname" type="text" value={realName} onChange={(e) => setRealName(e.target.value)} placeholder="请输入真实姓名" required className="dq-input mt-1.5" />
+                </div>
+                <div>
+                  <label htmlFor="reg-password" className="dq-label">登录密码</label>
+                  <input id="reg-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="至少 6 位" autoComplete="new-password" required className="dq-input mt-1.5" />
+                </div>
+                <div>
+                  <label htmlFor="reg-password2" className="dq-label">确认登录密码</label>
+                  <input id="reg-password2" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="请再次输入登录密码" autoComplete="new-password" required className="dq-input mt-1.5" />
+                </div>
+                <div>
+                  <label htmlFor="reg-pay" className="dq-label">支付密码</label>
+                  <input id="reg-pay" type="password" inputMode="numeric" maxLength={6} value={payPassword} onChange={(e) => setPayPassword(e.target.value.replace(/\D/g, ''))} placeholder="6 位数字" required className="dq-input mt-1.5" />
+                </div>
+                <div>
+                  <label htmlFor="reg-pay2" className="dq-label">确认支付密码</label>
+                  <input id="reg-pay2" type="password" inputMode="numeric" maxLength={6} value={confirmPayPassword} onChange={(e) => setConfirmPayPassword(e.target.value.replace(/\D/g, ''))} placeholder="请再次输入支付密码" required className="dq-input mt-1.5" />
+                </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="reg-code" className="dq-label">注册码</label>
+                  <input id="reg-code" type="text" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder="请输入注册码" required className="dq-input mt-1.5" />
+                </div>
+              </div>
+
+              {error && (
+                <div className="mt-4 rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2.5 text-[13px] text-[var(--price)]">
+                  {error}
+                </div>
+              )}
+
+              <button type="submit" disabled={loading} className="dq-btn dq-btn-primary dq-btn-lg mt-5 w-full">
+                {loading ? '注册中...' : '注册'}
+              </button>
+
+              <div className="mt-4 flex items-center justify-between border-t border-[var(--hairline)] pt-4 text-[13px]">
+                <span className="text-[var(--ink-3)]">
+                  已有账号？
+                  <Link href="/login" className="ml-1 font-medium text-[var(--brand)] hover:underline">去登录</Link>
+                </span>
+                <a href={customerServiceUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">
+                  <HeadphoneIcon className="h-4 w-4" />
+                  在线客服
+                </a>
+              </div>
+            </form>
           </div>
         </div>
-      </div>
+      </main>
 
       {/* 注册成功弹窗 */}
       {showSuccess && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(22,24,35,0.5)] p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-[0_16px_48px_rgba(6,14,26,0.3)]">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#22CEE0]/10">
+              <CheckCircleIcon className="h-8 w-8 text-[#22CEE0]" />
             </div>
-            <h3 className="text-xl font-bold text-gray-800 mb-2">注册成功!</h3>
-            <p className="text-gray-500 text-sm">正在自动登录，请稍候...</p>
+            <h3 className="text-lg font-semibold text-[var(--ink)]">注册成功</h3>
+            <p className="mt-1.5 text-[13px] text-[var(--ink-3)]">正在自动登录，请稍候…</p>
           </div>
         </div>
       )}

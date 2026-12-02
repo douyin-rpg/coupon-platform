@@ -1,0 +1,362 @@
+/* =========================================================
+   惠抢券 · 管理后台统一主题
+   仅由 src/app/admin/layout.tsx 引入，只在后台路由生效。
+   设计语言对齐 douyinec.com：
+   主色 #1966FF / 深色侧栏 #252931 / 发丝线 #E4EFF9
+   卡片 r12 + 轻投影 / 表格行高 48 / 输入高 44 r8
+   约定：内容区选择器统一挂 .admin-scope 前缀；
+   弹窗通过 Portal 挂到 body，使用 body:has(.admin-scope) 兜底。
+   ========================================================= */
+
+.admin-scope {
+  min-width: 0;
+  color: var(--ink);
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.admin-scope main {
+  min-width: 0;
+}
+
+/* ---------- 页面骨架 ---------- */
+.admin-scope .admin-page {
+  width: 100%;
+  max-width: 1288px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 20px 16px 32px;
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  .admin-scope .admin-page { padding: 24px 24px 40px; }
+}
+@media (min-width: 1024px) {
+  .admin-scope .admin-page { padding: 28px 32px 48px; }
+}
+
+.admin-scope .admin-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.admin-scope .admin-page-title,
+.admin-scope h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+.admin-scope .admin-page-sub {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+.admin-scope .admin-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* 桌面端右上角有固定的后台通知悬浮按钮，页头操作区预留避让空间（视觉上与其同排） */
+@media (min-width: 1024px) {
+  .admin-scope .admin-page-head {
+    padding-right: 112px;
+  }
+}
+
+/* ---------- 侧栏 ---------- */
+.admin-scope .admin-sidebar {
+  background: #252931;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+.admin-scope .admin-sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.admin-scope .admin-sidebar-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.admin-scope .admin-sidebar-group-label {
+  padding: 16px 12px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.35);
+}
+.admin-scope .admin-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.admin-scope .admin-nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+.admin-scope .admin-nav-item-active,
+.admin-scope .admin-nav-item-active:hover {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 500;
+}
+.admin-scope .admin-nav-tag {
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.45);
+}
+.admin-scope .admin-nav-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--price);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- 卡片兜底：后台旧写法 bg-white rounded-xl + gray-100 ---------- */
+.admin-scope .bg-white.rounded-xl,
+.admin-scope .bg-white.rounded-lg {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-1);
+}
+.admin-scope .bg-white.rounded-2xl,
+.admin-scope .bg-white.rounded-md {
+  border-color: var(--hairline);
+}
+
+/* ---------- 表格兜底 ---------- */
+.admin-scope table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.admin-scope thead th {
+  padding: 12px 16px;
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--hairline);
+}
+.admin-scope tbody td {
+  padding: 14px 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+  vertical-align: middle;
+  border-bottom: 1px solid #eef2f7;
+}
+.admin-scope tbody tr:last-child td {
+  border-bottom: 0;
+}
+.admin-scope tbody tr:hover {
+  background: var(--surface-3);
+}
+.admin-scope .admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ---------- 表单兜底（含弹窗内的表单） ---------- */
+.admin-scope input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']),
+.admin-scope select,
+.admin-scope textarea,
+body:has(.admin-scope) [data-slot='dialog-content'] input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']),
+body:has(.admin-scope) [data-slot='dialog-content'] select,
+body:has(.admin-scope) [data-slot='dialog-content'] textarea {
+  max-width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-btn);
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: none;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+.admin-scope textarea,
+body:has(.admin-scope) [data-slot='dialog-content'] textarea {
+  height: auto;
+  min-height: 96px;
+  padding: 10px 14px;
+  resize: vertical;
+}
+/* 客服会话输入框：保持紧凑高度，不套用表单 textarea 的 min-height */
+.admin-scope textarea.admin-chat-input {
+  height: auto;
+  min-height: 40px;
+  max-height: 112px;
+  padding: 10px 14px;
+  resize: none;
+}
+.admin-scope input:focus,
+.admin-scope select:focus,
+.admin-scope textarea:focus,
+body:has(.admin-scope) [data-slot='dialog-content'] input:focus,
+body:has(.admin-scope) [data-slot='dialog-content'] select:focus,
+body:has(.admin-scope) [data-slot='dialog-content'] textarea:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(25, 102, 255, 0.12);
+}
+.admin-scope input::placeholder,
+.admin-scope textarea::placeholder,
+body:has(.admin-scope) [data-slot='dialog-content'] input::placeholder,
+body:has(.admin-scope) [data-slot='dialog-content'] textarea::placeholder {
+  color: var(--ink-4);
+}
+.admin-scope input[type='checkbox'],
+.admin-scope input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand);
+}
+.admin-scope input[type='file'] {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+/* 页头内嵌的小型下拉（客服状态切换）不套用表单尺寸 */
+.admin-scope select.admin-inline-select {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
+  box-shadow: none;
+}
+.admin-scope label {
+  color: var(--ink-2);
+}
+
+/* ---------- 表格内小操作按钮：a 标签/纯文字按钮统一观感 ---------- */
+.admin-scope .admin-table-action {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--brand);
+  background: transparent;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.admin-scope .admin-table-action:hover {
+  background: var(--brand-soft);
+}
+.admin-scope .admin-table-action-danger {
+  color: var(--price);
+}
+.admin-scope .admin-table-action-danger:hover {
+  background: rgba(254, 44, 85, 0.08);
+}
+
+/* ---------- 弹窗（Radix Portal 渲染在 body 下） ---------- */
+body:has(.admin-scope) [data-slot='dialog-content'] {
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card-lg);
+  padding: 24px;
+  box-shadow: 0 16px 40px rgba(22, 24, 35, 0.14);
+}
+body:has(.admin-scope) [data-slot='dialog-title'] {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+body:has(.admin-scope) [data-slot='dialog-description'] {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
+/* 后台自绘遮罩弹窗（非 Radix） */
+.admin-scope .fixed.inset-0 > .bg-white {
+  border-radius: var(--radius-card-lg);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 16px 40px rgba(22, 24, 35, 0.16);
+}
+
+/* ---------- 文案色板兜底（官方 ink 层级） ---------- */
+.admin-scope .text-gray-900,
+.admin-scope .text-gray-800 {
+  color: var(--ink);
+}
+.admin-scope .text-gray-700,
+.admin-scope .text-gray-600 {
+  color: var(--ink-2);
+}
+.admin-scope .text-gray-500 {
+  color: var(--ink-3);
+}
+.admin-scope .text-gray-400,
+.admin-scope .text-gray-300 {
+  color: var(--ink-4);
+}
+.admin-scope .text-muted-foreground {
+  color: var(--ink-3);
+}
+.admin-scope .text-foreground {
+  color: var(--ink);
+}
+.admin-scope .border-gray-100,
+.admin-scope .border-gray-200,
+.admin-scope .border-border {
+  border-color: var(--hairline);
+}
+.admin-scope .border-gray-50 {
+  border-color: #eef2f7;
+}
+.admin-scope .text-blue-500,
+.admin-scope .text-blue-400 {
+  color: var(--brand);
+}
+
+/* ---------- 移动端：内容区永不横向溢出 ---------- */
+@media (max-width: 1023px) {
+  .admin-scope .admin-page {
+    overflow-x: hidden;
+  }
+  .admin-scope .admin-page-head {
+    margin-bottom: 16px;
+  }
+}

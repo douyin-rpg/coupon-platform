@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { CheckIcon, ChevronRightIcon, HeadphoneIcon } from '@/components/icons';
 
 const CDN = 'https://lf3-static.bytednsdoc.com/obj/eden-cn/uvpahylwvauhojylt_lm_tvjl/ljhwZthlaukjlkulzlp/douyin-ec';
 const CDN2 = 'https://lf3-fe.ecombdstatic.com/obj/ecom-cdn-default/ecom/fe-alliance-home/out//_next/static/media';
@@ -53,7 +54,7 @@ export default function InvitePage() {
   const [currentBg, setCurrentBg] = useState(0);
   const router = useRouter();
 
-  // Background slideshow
+  // Background slideshow（沿用字节 CDN 素材）
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentBg(prev => (prev + 1) % 5);
@@ -91,27 +92,25 @@ export default function InvitePage() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden">
-      {/* Full-screen slideshow background */}
+    <div className="relative min-h-screen overflow-hidden bg-[#0A1628]">
+      {/* 背景轮播（沿用字节 CDN 素材，不改动） */}
       <div className="absolute inset-0">
-        {[1,2,3,4,5].map((num) => (
+        {[1, 2, 3, 4, 5].map((num) => (
           <div
             key={num}
             className="absolute inset-0 transition-opacity duration-[1500ms]"
             style={{
               opacity: currentBg % 5 === num - 1 ? 1 : 0,
-              backgroundColor: ['#5ac8ff','#acc9f7','#7eb6ff','#b8d4ff','#8ec5ff'][num-1],
+              backgroundColor: ['#5ac8ff', '#acc9f7', '#7eb6ff', '#b8d4ff', '#8ec5ff'][num - 1],
             }}
           >
             <div
               className="absolute inset-0 bg-cover bg-center"
-              style={{
-                backgroundImage: `url(${CDN}/page1/0${num}.jpg)`,
-              }}
+              style={{ backgroundImage: `url(${CDN}/page1/0${num}.jpg)` }}
             />
             {currentBg % 5 === num - 1 && (
               <video
-                className="absolute inset-0 w-full h-full object-cover"
+                className="absolute inset-0 h-full w-full object-cover"
                 muted
                 playsInline
                 autoPlay
@@ -123,139 +122,116 @@ export default function InvitePage() {
             )}
           </div>
         ))}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/40" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050E1A]/55 via-[#071527]/25 to-[#050E1A]/80" />
       </div>
 
-      {/* Top nav - matching douyinec.com */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between py-3 md:py-4">
-          <div className="flex items-center gap-3">
-            <Image src="/images/logo.png" alt="抖音电商" width={140} height={40} className="h-7 md:h-9 w-auto" />
-          </div>
-          <div className="hidden lg:flex items-center gap-6 text-white/70 text-sm">
-            <a href="https://www.douyinec.com/" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">首页</a>
-            <a href="https://fxg.jinritemai.com?from=douyinofficial_table&source=dydsgwpcxb" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">商家入驻</a>
-            <a href="https://buyin.douyinec.com/daren?from=douyinofficial_table" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">达人入驻</a>
-            <a href="https://buyin.douyinec.com/darenmcn?from=douyinofficial_table" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">机构入驻</a>
-          </div>
-          <div className="flex items-center gap-2">
+      <div className="relative z-10 flex min-h-screen flex-col">
+        {/* 顶部导航（官网同款） */}
+        <header className="dq-container">
+          <div className="flex h-[66px] items-center justify-between">
+            <Image src="/images/logo.png" alt="抖音电商" width={140} height={40} className="h-7 w-auto md:h-8" unoptimized priority />
+            <div className="hidden items-center gap-8 lg:flex">
+              <a href="https://www.douyinec.com/" target="_blank" rel="noopener noreferrer" className="dq-nav-link">首页</a>
+              <a href="https://fxg.jinritemai.com?from=douyinofficial_table&source=dydsgwpcxb" target="_blank" rel="noopener noreferrer" className="dq-nav-link">商家入驻</a>
+              <a href="https://buyin.douyinec.com/daren?from=douyinofficial_table" target="_blank" rel="noopener noreferrer" className="dq-nav-link">达人入驻</a>
+              <a href="https://buyin.douyinec.com/darenmcn?from=douyinofficial_table" target="_blank" rel="noopener noreferrer" className="dq-nav-link">机构入驻</a>
+            </div>
             <a
               href="https://fxg.jinritemai.com?from=douyinofficial_table&source=dydsgwpcxb"
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex px-5 py-1.5 rounded-full bg-[#1890FF] text-white text-sm font-medium hover:bg-[#1890FF]/80 transition-colors"
+              className="dq-btn dq-btn-primary dq-btn-nav"
             >
               商家入驻
             </a>
           </div>
-        </div>
-      </div>
+        </header>
 
-      {/* Hero title */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-12 pb-4 text-center">
-        <h1 className="text-2xl md:text-5xl lg:text-6xl font-bold text-white mb-4 tracking-wide"
-          style={{ textShadow: '0 2px 20px rgba(0,0,0,0.3)' }}>
-          加入抖音电商，激发兴趣 引领增长
-        </h1>
-        <div className="flex items-center justify-center gap-4 md:gap-6 mb-6 flex-wrap">
-          {['抖音超6亿日活', '全面购物场景', '一站式全链经营'].map((text) => (
-            <div key={text} className="flex items-center gap-1.5 text-white/80 text-xs md:text-sm">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
-              <span>{text}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* Invite code input */}
-        <div className={`max-w-md mx-auto mb-8 ${error ? 'invite-shake' : ''}`}>
-          <form onSubmit={handleSubmit} className="flex items-center">
-            <div className="flex-1 relative">
-              <input
-                type="text"
-                value={inviteCode}
-                onChange={(e) => { setInviteCode(e.target.value); setError(''); }}
-                placeholder="请输入邀请码"
-                className="w-full h-11 md:h-12 pl-4 pr-2 rounded-l-full bg-white text-gray-800 text-sm md:text-base border-0 outline-none placeholder:text-gray-400"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="h-11 md:h-12 px-6 md:px-8 rounded-r-full bg-[#FE2C55] hover:bg-[#FE2C55]/90 text-white text-sm md:text-base font-medium transition-colors disabled:opacity-60"
-              style={{ boxShadow: '0 4px 15px rgba(254,44,85,0.3)' }}
-            >
-              {loading ? '验证中...' : '确认'}
-            </button>
-          </form>
-          {error && (
-            <p className="text-red-300 text-xs mt-2 text-center">{error}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Role cards - matching douyinec.com page3 */}
-      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 md:pb-20">
-        <div className="bg-white/8 backdrop-blur-sm rounded-2xl border border-white/8 p-4 md:p-6"
-          style={{ boxShadow: '0 8px 32px rgba(0,0,0,0.15)' }}>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
-            {roleCards.map((item) => (
-              <a
-                key={item.name}
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group bg-white/8 hover:bg-white/12 rounded-xl p-4 md:p-5 border border-white/5 hover:border-white/10 transition-all"
-              >
-                <div className="flex items-start gap-3">
-                  <Image
-                    src={item.icon}
-                    alt={item.name}
-                    width={40}
-                    height={40}
-                    className="w-9 h-9 md:w-10 md:h-10 flex-shrink-0 group-hover:scale-110 transition-transform"
-                    unoptimized
-                  />
-                  <div className="min-w-0">
-                    <div className="text-white text-sm font-medium">{item.name}</div>
-                    <div className="text-white/40 text-[11px] mt-0.5 line-clamp-2">{item.desc}</div>
-                    <div className="flex items-center gap-1 mt-2 text-[#00D4FF] text-[11px] font-medium group-hover:gap-1.5 transition-all">
-                      立即入驻
-                      <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-                    </div>
-                  </div>
-                </div>
-              </a>
+        {/* 主体：标题 + 邀请码验证卡 */}
+        <main className="dq-container flex flex-1 flex-col items-center justify-center py-8 text-center">
+          <h1
+            className="max-w-4xl text-[26px] font-semibold leading-[1.25] tracking-wide text-white sm:text-[34px] lg:text-[44px]"
+            style={{ textShadow: '0 2px 20px rgba(0,0,0,0.35)' }}
+          >
+            加入抖音电商，激发兴趣 引领增长
+          </h1>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 lg:gap-x-10">
+            {['抖音超6亿日活', '全面购物场景', '一站式全链经营'].map((text) => (
+              <span key={text} className="flex items-center gap-1.5 text-xs text-white/85 lg:text-sm">
+                <CheckIcon className="h-3.5 w-3.5 text-white" />
+                {text}
+              </span>
             ))}
           </div>
-        </div>
-      </div>
 
-      {/* Right sidebar - matching douyinec.com quick join */}
-      <div className="hidden lg:flex fixed right-4 top-1/2 -translate-y-1/2 z-20 flex-col items-center bg-[#0D1B3E]/90 backdrop-blur-md rounded-xl py-4 px-3 gap-3 border border-white/8"
-        style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.2)' }}>
-        <div className="flex flex-col items-center gap-1 mb-2">
-          <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-          <span className="text-white text-[10px] whitespace-nowrap">快速加入</span>
-        </div>
-        {[
-          { name: '境内商家', href: 'https://fxg.jinritemai.com?from=douyinofficial_table&source=dydsgwpcxb' },
-          { name: '跨境商家', href: 'https://b.guantou.com?from=douyinofficial_table' },
-          { name: '即时零售', href: 'https://fxg.jinritemai.com/instant-retail?source=oldpcsidebar' },
-          { name: '达人', href: 'https://buyin.douyinec.com/daren?from=douyinofficial_table' },
-          { name: '机构', href: 'https://buyin.douyinec.com/darenmcn?from=douyinofficial_table' },
-          { name: '服务商', href: 'https://partner.jinritemai.com/home?from=douyinofficial_table' },
-          { name: '抖客', href: 'https://buyin.jinritemai.com/mpa/account/douke-login?log_out=1' },
-        ].map((item) => (
-          <a
-            key={item.name}
-            href={item.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-white/60 hover:text-white text-[11px] whitespace-nowrap transition-colors"
-          >
-            {item.name}
-          </a>
-        ))}
+          {/* 邀请码验证白卡（官网卡片语言） */}
+          <div className={`mt-8 w-full max-w-md ${error ? 'invite-shake' : ''}`}>
+            <div className="rounded-2xl border border-[var(--hairline)] bg-white p-6 text-left shadow-[0_16px_48px_rgba(6,14,26,0.35)] md:p-7">
+              <h2 className="text-xl font-semibold text-[var(--ink)]">邀请码验证</h2>
+              <p className="mt-1.5 text-[13px] text-[var(--ink-3)]">平台为邀请制，首次访问请填写邀请码后进入</p>
+
+              <form onSubmit={handleSubmit} className="mt-5">
+                <label htmlFor="invite-code" className="dq-label">邀请码</label>
+                <input
+                  id="invite-code"
+                  type="text"
+                  value={inviteCode}
+                  onChange={(e) => { setInviteCode(e.target.value); setError(''); }}
+                  placeholder="请输入邀请码"
+                  autoComplete="off"
+                  className="dq-input mt-2"
+                />
+                {error && <p className="mt-2 text-xs text-[var(--price)]">{error}</p>}
+                <button type="submit" disabled={loading} className="dq-btn dq-btn-primary dq-btn-lg mt-4 w-full">
+                  {loading ? '验证中...' : '确认并进入'}
+                </button>
+              </form>
+
+              <div className="mt-4 flex items-center justify-between border-t border-[var(--hairline)] pt-3 text-xs text-[var(--ink-4)]">
+                <a href="/support" className="flex items-center gap-1 hover:text-[var(--brand)]">
+                  <HeadphoneIcon className="h-3.5 w-3.5" />
+                  没有邀请码？联系客服
+                </a>
+                <span>预览模式：任意邀请码均可通过</span>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        {/* 底部角色卡（官网入口卡语言） */}
+        <section className="dq-container pb-10">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+            {roleCards.map((item, index) => {
+              const isFeatured = index === 0;
+              return (
+                <a
+                  key={item.name}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`group relative flex min-h-[140px] flex-col overflow-hidden rounded-t-xl border p-4 transition-all duration-200 ${
+                    isFeatured
+                      ? 'border-transparent text-white'
+                      : 'border-white/15 bg-white/[0.09] text-white hover:border-white/25 hover:bg-white/[0.15]'
+                  }`}
+                  style={isFeatured ? { background: 'var(--brand-grad)', boxShadow: 'var(--shadow-brand-inset)' } : undefined}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <Image src={item.icon} alt={item.name} width={36} height={36} className="h-9 w-9 flex-shrink-0 object-contain transition-transform duration-200 group-hover:scale-110" unoptimized />
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-white">{item.name}</div>
+                      <div className="mt-1 line-clamp-2 text-[11px] leading-snug text-white/55">{item.desc}</div>
+                    </div>
+                  </div>
+                  <span className={`mt-auto inline-flex h-[30px] items-center gap-0.5 self-start rounded-[8px] px-3 text-xs font-medium transition-colors ${isFeatured ? 'bg-white text-[var(--brand)]' : 'border border-white/35 bg-white/5 text-white hover:bg-white/15'}`}>
+                    立即入驻
+                    <ChevronRightIcon className="h-3 w-3" />
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </div>
   );

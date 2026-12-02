@@ -1,11 +1,26 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import BottomNav from '@/components/bottom-nav';
 import Footer from '@/components/footer';
-import { AnnounceIcon, ArrowLeftIcon, EyeIcon, StarIcon, EditIcon, FileTextIcon, AllApplicationIcon, HelpIcon, RemindIcon } from '@/components/icons';
+import {
+  AnnounceIcon,
+  ArrowLeftIcon,
+  EyeIcon,
+  StarIcon,
+  EditIcon,
+  FileTextIcon,
+  AllApplicationIcon,
+  HelpIcon,
+  RemindIcon,
+  ChevronRightIcon,
+  CouponIcon,
+  ShoppingBagIcon,
+  HeadphoneIcon,
+} from '@/components/icons';
 import { learningGroups, officialHomeUrl } from '@/lib/learning-center';
+import { useAuth } from '@/contexts/auth-context';
 
 interface ArticleCategory {
   id: string;
@@ -26,39 +41,14 @@ interface Article {
   article_categories: { name: string; icon: string };
 }
 
-// Modern category icon mapping - colorful gradient backgrounds with IconPark icons
-const categoryStyleMap: Record<string, { bg: string; IconComponent: React.FC<{ className?: string }>; activeBg: string }> = {
-  '平台公告': { bg: 'bg-red-50', IconComponent: AnnounceIcon, activeBg: 'bg-gradient-to-r from-red-500 to-rose-500' },
-  '使用教程': { bg: 'bg-blue-50', IconComponent: EditIcon, activeBg: 'bg-gradient-to-r from-blue-500 to-cyan-500' },
-  '活动资讯': { bg: 'bg-amber-50', IconComponent: StarIcon, activeBg: 'bg-gradient-to-r from-amber-500 to-orange-500' },
-  '规则说明': { bg: 'bg-emerald-50', IconComponent: FileTextIcon, activeBg: 'bg-gradient-to-r from-emerald-500 to-teal-500' },
-};
+type MainTab = 'announce' | 'learning';
 
-// Learning center tag color mapping
-const learningTagColors: Record<string, string> = {
-  '了解平台': 'bg-blue-50 text-blue-600 border-blue-100',
-  '开店指南': 'bg-cyan-50 text-cyan-600 border-cyan-100',
-  '开单攻略': 'bg-sky-50 text-sky-600 border-sky-100',
-  '爆单秘籍': 'bg-amber-50 text-amber-600 border-amber-100',
-  '爆款打造': 'bg-orange-50 text-orange-600 border-orange-100',
-  '数据复盘': 'bg-violet-50 text-violet-600 border-violet-100',
-  '达人须知': 'bg-fuchsia-50 text-fuchsia-600 border-fuchsia-100',
-  '达人合作': 'bg-pink-50 text-pink-600 border-pink-100',
-  '选品技巧': 'bg-rose-50 text-rose-600 border-rose-100',
-  '经营案例': 'bg-teal-50 text-teal-600 border-teal-100',
-  '短视频运营': 'bg-slate-50 text-slate-600 border-slate-200',
-  '千川投放': 'bg-indigo-50 text-indigo-600 border-indigo-100',
-  '直播运营': 'bg-red-50 text-red-600 border-red-100',
-  '商城运营': 'bg-green-50 text-green-600 border-green-100',
-  '搜索运营': 'bg-blue-50 text-blue-600 border-blue-100',
-  '营销工具': 'bg-amber-50 text-amber-600 border-amber-100',
-  '新品运营': 'bg-cyan-50 text-cyan-600 border-cyan-100',
-  '大促指南': 'bg-orange-50 text-orange-600 border-orange-100',
+const categoryStyleMap: Record<string, { IconComponent: React.FC<{ className?: string }> }> = {
+  '平台公告': { IconComponent: AnnounceIcon },
+  '使用教程': { IconComponent: EditIcon },
+  '活动资讯': { IconComponent: StarIcon },
+  '规则说明': { IconComponent: FileTextIcon },
 };
-
-function getTagColor(tag: string): string {
-  return learningTagColors[tag] || 'bg-gray-50 text-gray-600 border-gray-200';
-}
 
 function formatViewCount(count: number): string {
   if (count >= 10000) return `${(count / 10000).toFixed(1)}万`;
@@ -66,294 +56,499 @@ function formatViewCount(count: number): string {
   return String(count);
 }
 
-type MainTab = 'announce' | 'learning';
+function formatDate(value: string): string {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${String(d.getMonth() + 1).padStart(2, '0')} / ${String(d.getDate()).padStart(2, '0')}`;
+}
 
 export default function AnnouncementsPage() {
+  const { user } = useAuth();
   const [categories, setCategories] = useState<ArticleCategory[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [mainTab, setMainTab] = useState<MainTab>('announce');
+  const [ruleTab, setRuleTab] = useState<'latest' | 'notice'>('latest');
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/article-categories').then(r => r.json()),
-      fetch('/api/articles').then(r => r.json())
-    ]).then(([catData, artData]) => {
-      if (catData.categories) setCategories(catData.categories);
-      if (artData.articles) setArticles(artData.articles);
-      setLoading(false);
-    }).catch(() => setLoading(false));
+      fetch('/api/article-categories').then((r) => r.json()),
+      fetch('/api/articles').then((r) => r.json()),
+    ])
+      .then(([catData, artData]) => {
+        if (catData.categories) setCategories(catData.categories);
+        if (artData.articles) setArticles(artData.articles);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    if (selectedCategory) {
-      fetch(`/api/articles?category_id=${selectedCategory}`)
-        .then(r => r.json())
-        .then(data => { if (data.articles) setArticles(data.articles); })
-        .catch(() => {});
-    } else {
-      fetch('/api/articles')
-        .then(r => r.json())
-        .then(data => { if (data.articles) setArticles(data.articles); })
-        .catch(() => {});
-    }
+    const url = selectedCategory ? `/api/articles?category_id=${selectedCategory}` : '/api/articles';
+    fetch(url)
+      .then((r) => r.json())
+      .then((data) => { if (data.articles) setArticles(data.articles); })
+      .catch(() => {});
   }, [selectedCategory]);
 
-  if (loading && mainTab === 'announce') {
-    return (
-      <div className="min-h-screen bg-[#F0F2F5] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#1890FF] border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
+  const latestRules = useMemo(() => {
+    const list = ruleTab === 'notice' ? articles.filter((a) => a.is_announcement) : articles;
+    return list.slice(0, 5);
+  }, [articles, ruleTab]);
+
+  // 学习榜单：取前两组做「TOP 榜」
+  const rankBoards = useMemo(() => {
+    const [first, second] = learningGroups;
+    return [
+      { title: '流量获取技巧榜', group: first },
+      { title: '优质经营案例榜', group: second },
+    ].filter((b) => b.group);
+  }, []);
 
   return (
-    <div className="min-h-screen bg-[#F0F2F5]">
-      {/* Header - Premium aurora style */}
-      <div className="relative overflow-hidden" style={{ background: 'linear-gradient(170deg, #060E1A 0%, #0A1A30 40%, #0D2244 100%)' }}>
-        {/* Grid dot pattern */}
-        <div className="absolute inset-0 opacity-[0.03]" style={{
-          backgroundImage: 'radial-gradient(circle, #ffffff 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }} />
-        {/* Aurora glow */}
-        <div className="absolute w-80 h-80 rounded-full opacity-[0.12] -top-20 -right-10"
-          style={{ background: 'radial-gradient(ellipse, rgba(0,212,255,0.5) 0%, transparent 70%)', filter: 'blur(40px)' }} />
-        <div className="absolute w-60 h-60 rounded-full opacity-[0.08] -bottom-16 -left-8"
-          style={{ background: 'radial-gradient(ellipse, rgba(123,97,255,0.4) 0%, transparent 70%)', filter: 'blur(30px)' }} />
-
-        <div className="max-w-7xl mx-auto relative z-10 px-4 sm:px-6 lg:px-8 py-5 md:py-6">
-          <div className="flex items-center gap-3 mb-1">
-            <Link href="/" className="text-white/60 hover:text-white transition-colors">
-              <ArrowLeftIcon className="w-5 h-5" />
-            </Link>
-            <h1 className="text-xl font-bold text-white">平台资讯</h1>
+    <div className="min-h-screen bg-[var(--surface-2)]">
+      {/* 顶部入驻横幅（官网样式） */}
+      <div className="border-b border-[var(--hairline)] bg-gradient-to-r from-[#F6FBFF] via-white to-[#E7F5FF]">
+        <div className="dq-container flex flex-col items-start justify-between gap-4 py-4 md:flex-row md:items-center">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span className="text-[15px] font-semibold text-[var(--ink)]">商家入驻抖音电商</span>
+            {['0元入驻', '流量补贴', '商城订单免佣', '专属服务'].map((text) => (
+              <span key={text} className="flex items-center gap-1 text-xs text-[var(--ink-3)]">
+                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--brand)]/10 text-[9px] font-bold text-[var(--brand)]">✓</span>
+                {text}
+              </span>
+            ))}
           </div>
-          <p className="text-xs text-white/40 ml-8">{mainTab === 'announce' ? '公告 · 教程 · 活动资讯' : '抖音电商学习中心 · 官方免费课程'}</p>
+          <div className="flex items-center gap-2">
+            <a
+              href="https://fxg.jinritemai.com?from=douyinofficial_table&source=dydsgwpcxb"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="dq-btn dq-btn-primary dq-btn-sm"
+            >
+              0 元入驻
+            </a>
+            <a href={officialHomeUrl} target="_blank" rel="noopener noreferrer" className="dq-btn dq-btn-outline dq-btn-sm">
+              官方学习中心
+            </a>
+          </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-3">
-        {/* Main tabs - 平台公告 / 学习中心 */}
-        <div className="bg-white rounded-2xl shadow-sm p-1.5 mb-4 grid grid-cols-2 gap-1.5">
-          <button
-            onClick={() => setMainTab('announce')}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
-              mainTab === 'announce'
-                ? 'bg-gradient-to-r from-[#1890FF] to-[#00D4FF] text-white shadow-md shadow-blue-500/20'
-                : 'bg-transparent text-gray-500 hover:bg-gray-50'
-            }`}>
-            <AnnounceIcon className="w-4 h-4" />
-            平台公告
-          </button>
-          <button
-            onClick={() => setMainTab('learning')}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
-              mainTab === 'learning'
-                ? 'bg-gradient-to-r from-[#1890FF] to-[#00D4FF] text-white shadow-md shadow-blue-500/20'
-                : 'bg-transparent text-gray-500 hover:bg-gray-50'
-            }`}>
-            <HelpIcon className="w-4 h-4" />
-            学习中心
-          </button>
+      <div className="dq-container py-5">
+        {/* 页头 */}
+        <div className="flex items-center gap-2 text-xs text-[var(--ink-4)]">
+          <Link href="/" className="inline-flex items-center gap-1 transition-colors hover:text-[var(--brand)]">
+            <ArrowLeftIcon className="h-4 w-4" />
+            返回首页
+          </Link>
+          <span>/</span>
+          <span className="text-[var(--ink-3)]">平台资讯</span>
+        </div>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold text-[var(--ink)] md:text-[28px]">平台资讯</h1>
+            <p className="mt-1.5 text-[13px] text-[var(--ink-3)]">
+              {mainTab === 'announce' ? '平台公告 · 使用教程 · 活动资讯' : '抖音电商学习中心 · 官方免费课程'}
+            </p>
+          </div>
+          {/* 主 Tab */}
+          <div className="flex rounded-full bg-white p-1 shadow-[var(--shadow-1)]">
+            <button
+              onClick={() => setMainTab('announce')}
+              className={`flex items-center gap-1.5 rounded-full px-5 py-2 text-[13px] font-medium transition-colors ${
+                mainTab === 'announce' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-3)] hover:bg-[var(--surface-3)]'
+              }`}
+            >
+              <AnnounceIcon className="h-3.5 w-3.5" />
+              平台公告
+            </button>
+            <button
+              onClick={() => setMainTab('learning')}
+              className={`flex items-center gap-1.5 rounded-full px-5 py-2 text-[13px] font-medium transition-colors ${
+                mainTab === 'learning' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-3)] hover:bg-[var(--surface-3)]'
+              }`}
+            >
+              <HelpIcon className="h-3.5 w-3.5" />
+              学习中心
+            </button>
+          </div>
         </div>
 
-        {mainTab === 'announce' && (
-          <>
-            {/* Category tabs - Modern pill style */}
-            <div className="bg-white rounded-2xl shadow-sm p-2.5 mb-4 flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
-              <button
-                onClick={() => setSelectedCategory('')}
-                className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium transition-all ${
-                  !selectedCategory
-                    ? 'bg-gradient-to-r from-[#1890FF] to-[#00D4FF] text-white shadow-sm shadow-blue-500/20'
-                    : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
-                }`}>
-                <AllApplicationIcon className="w-3.5 h-3.5" />
-                全部
-              </button>
-              {categories.map(cat => {
-                const style = categoryStyleMap[cat.name];
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => setSelectedCategory(selectedCategory === cat.id ? '' : cat.id)}
-                    className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium transition-all ${
-                      selectedCategory === cat.id
-                        ? `${style?.activeBg || 'bg-gradient-to-r from-[#1890FF] to-[#00D4FF]'} text-white shadow-sm`
-                        : `${style?.bg || 'bg-gray-50'} text-gray-500 hover:bg-gray-100`
-                    }`}>
-                    {style?.IconComponent ? <style.IconComponent className="w-3.5 h-3.5" /> : <span>{cat.icon}</span>}
-                    <span>{cat.name}</span>
-                  </button>
-                );
-              })}
+        <div className="mt-5 flex gap-5">
+          {/* 左侧导航 */}
+          <aside className="hidden w-[200px] flex-shrink-0 lg:block">
+            <div className="dq-card p-2">
+              {mainTab === 'announce' ? (
+                <>
+                  <div className="px-2 pb-2 pt-1 text-[11px] font-medium text-[var(--ink-4)]">资讯分类</div>
+                  <SidebarItem
+                    active={!selectedCategory}
+                    onClick={() => setSelectedCategory('')}
+                    icon={<AllApplicationIcon className="h-4 w-4" />}
+                  >
+                    全部资讯
+                  </SidebarItem>
+                  {categories.map((cat) => {
+                    const Icon = categoryStyleMap[cat.name]?.IconComponent ?? FileTextIcon;
+                    return (
+                      <SidebarItem
+                        key={cat.id}
+                        active={selectedCategory === cat.id}
+                        onClick={() => setSelectedCategory(selectedCategory === cat.id ? '' : cat.id)}
+                        icon={<Icon className="h-4 w-4" />}
+                      >
+                        {cat.name}
+                      </SidebarItem>
+                    );
+                  })}
+                </>
+              ) : (
+                <>
+                  <div className="px-2 pb-2 pt-1 text-[11px] font-medium text-[var(--ink-4)]">学习路径</div>
+                  {learningGroups.map((group) => (
+                    <SidebarItem key={group.key} active={false} onClick={() => {}} icon={<span className="text-sm">{group.emoji}</span>}>
+                      {group.title}
+                    </SidebarItem>
+                  ))}
+                  <a
+                    href={officialHomeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] text-[var(--brand)] transition-colors hover:bg-[var(--brand-soft)]"
+                  >
+                    <HelpIcon className="h-4 w-4" />
+                    官方学习中心
+                    <ChevronRightIcon className="ml-auto h-3 w-3" />
+                  </a>
+                </>
+              )}
             </div>
+          </aside>
 
-            {/* Articles list - Modern card design */}
-            <div className="space-y-3 pb-24 md:pb-8">
-              {articles.length === 0 ? (
-                <div className="bg-white rounded-2xl shadow-sm p-12 text-center">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gray-50 flex items-center justify-center">
-                    <AnnounceIcon className="w-8 h-8 text-gray-300" />
+          {/* 主内容 */}
+          <main className="min-w-0 flex-1">
+            {loading && mainTab === 'announce' ? (
+              <div className="dq-card flex items-center justify-center py-20">
+                <span className="text-[13px] text-[var(--ink-4)]">加载中...</span>
+              </div>
+            ) : mainTab === 'announce' ? (
+              <>
+                {/* 消费券推广位 */}
+                <Link href="/#coupons" className="mb-4 block overflow-hidden rounded-2xl border border-[var(--hairline)] px-5 py-4 text-white shadow-[0_12px_32px_rgba(25,102,255,0.18)]" style={{ background: 'var(--brand-grad)' }}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-base font-semibold">好物集结中 · 抢平台消费券</div>
+                      <div className="mt-1 text-xs text-white/80">限时场次开抢，获至高 5 倍曝光，先到先得</div>
+                    </div>
+                    <span className="flex h-9 items-center rounded-full bg-white px-4 text-[13px] font-medium text-[var(--brand)]">去抢券</span>
                   </div>
-                  <p className="text-gray-400 text-sm">暂无文章</p>
+                </Link>
+
+                {/* 移动端分类 */}
+                <div className="mb-3 flex gap-2 overflow-x-auto pb-1 scrollbar-hide lg:hidden">
+                  <button
+                    onClick={() => setSelectedCategory('')}
+                    className={`flex h-8 flex-shrink-0 items-center gap-1 rounded-full px-4 text-xs font-medium ${
+                      !selectedCategory ? 'bg-[var(--brand)] text-white' : 'bg-white text-[var(--ink-2)] shadow-[var(--shadow-1)]'
+                    }`}
+                  >
+                    全部
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(selectedCategory === cat.id ? '' : cat.id)}
+                      className={`flex h-8 flex-shrink-0 items-center gap-1 rounded-full px-4 text-xs font-medium ${
+                        selectedCategory === cat.id ? 'bg-[var(--brand)] text-white' : 'bg-white text-[var(--ink-2)] shadow-[var(--shadow-1)]'
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
                 </div>
-              ) : articles.map(article => {
-                const catStyle = categoryStyleMap[article.article_categories?.name];
-                return (
-                  <Link
-                    key={article.id}
-                    href={`/announcements/${article.id}`}
-                    className="block bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 group">
-                    {article.image_url && (
-                      <div className="w-full h-40 bg-gray-100 overflow-hidden relative">
-                        <img src={article.image_url} alt={article.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                      </div>
-                    )}
-                    <div className="p-4">
-                      <div className="flex items-start gap-3">
-                        {!article.image_url && (
-                          <div className={`flex-shrink-0 w-11 h-11 rounded-xl ${catStyle?.bg || 'bg-blue-50'} flex items-center justify-center`}>
-                            {catStyle?.IconComponent ? <catStyle.IconComponent className="w-5 h-5 text-gray-500" /> : <AnnounceIcon className="w-5 h-5 text-gray-500" />}
-                          </div>
+
+                {/* 文章列表 */}
+                <div className="dq-card divide-y divide-[#EEF2F7]">
+                  {articles.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-16">
+                      <AnnounceIcon className="mb-3 h-12 w-12 text-[var(--ink-4)]/40" />
+                      <p className="text-[13px] text-[var(--ink-4)]">暂无文章</p>
+                    </div>
+                  ) : (
+                    articles.map((article) => {
+                      const Icon = categoryStyleMap[article.article_categories?.name]?.IconComponent ?? AnnounceIcon;
+                      return (
+                        <Link
+                          key={article.id}
+                          href={`/announcements/${article.id}`}
+                          className="group flex items-start gap-3 px-4 py-4 transition-colors hover:bg-[var(--surface-3)] md:gap-4 md:px-5"
+                        >
+                          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]">
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="text-[14px] font-medium text-[var(--ink)] transition-colors group-hover:text-[var(--brand)]">
+                                {article.title}
+                              </span>
+                              {article.is_announcement && <span className="dq-badge dq-badge-red">公告</span>}
+                            </span>
+                            <span className="mt-1 line-clamp-1 block text-xs text-[var(--ink-4)]">
+                              {article.content?.replace(/<[^>]+>/g, '').slice(0, 80)}
+                            </span>
+                            <span className="mt-2 flex items-center gap-3 text-[11px] text-[var(--ink-4)]">
+                              <span>{article.article_categories?.name || '未分类'}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <EyeIcon className="h-3 w-3" />
+                                {formatViewCount(article.view_count || 0)}
+                              </span>
+                              <span>{formatDate(article.created_at)}</span>
+                            </span>
+                          </span>
+                          <ChevronRightIcon className="mt-2 h-4 w-4 flex-shrink-0 text-[var(--ink-4)] transition-colors group-hover:text-[var(--brand)]" />
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                {/* 学习榜单（官方榜单单卡片） */}
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  {rankBoards.map((board) => {
+                    const [top, ...rest] = board.group.courses;
+                    return (
+                      <div key={board.title} className="dq-card p-4 md:p-5">
+                        <div className="mb-3 flex items-center justify-between">
+                          <h2 className="text-[15px] font-semibold text-[var(--ink)]">{board.title}</h2>
+                          <a
+                            href={officialHomeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-0.5 text-[11px] text-[var(--ink-4)] transition-colors hover:text-[var(--brand)]"
+                          >
+                            更多
+                            <ChevronRightIcon className="h-3 w-3" />
+                          </a>
+                        </div>
+                        {top && (
+                          <a
+                            href={top.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group relative mb-3 block overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--brand-soft)] p-4 transition-colors hover:border-[var(--brand)]/30"
+                          >
+                            <span className="dq-badge dq-badge-brand absolute left-3 top-3">TOP 1</span>
+                            <div className="mt-7 line-clamp-2 min-h-[2.6em] text-[13px] font-medium leading-snug text-[var(--ink)] group-hover:text-[var(--brand)]">
+                              {top.title}
+                            </div>
+                            <div className="mt-2 flex items-center gap-2 text-[11px] text-[var(--ink-4)]">
+                              <span className="dq-badge dq-badge-gray">{top.tag}</span>
+                              <span className="inline-flex items-center gap-0.5">
+                                <EyeIcon className="h-3 w-3" />
+                                {top.learners}人看过
+                              </span>
+                              {top.rating && (
+                                <span className="inline-flex items-center gap-0.5 text-[#E08A00]">
+                                  <StarIcon className="h-3 w-3" />
+                                  {top.rating}
+                                </span>
+                              )}
+                            </div>
+                          </a>
                         )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h3 className="text-sm font-semibold text-gray-800 group-hover:text-[#1890FF] transition-colors line-clamp-1">{article.title}</h3>
-                            {article.is_announcement && (
-                              <span className="flex-shrink-0 px-1.5 py-0.5 bg-gradient-to-r from-red-500 to-rose-500 text-white text-[10px] font-medium rounded-full">公告</span>
-                            )}
-                          </div>
-                          <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed">{article.content.substring(0, 100)}</p>
-                          <div className="flex items-center gap-3 mt-2.5">
-                            <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                              catStyle?.bg || 'bg-blue-50'
-                            } ${selectedCategory === article.category_id ? 'text-white' : 'text-gray-500'}`}>
-                              {article.article_categories?.name || '未分类'}
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[10px] text-gray-300">
-                              <EyeIcon className="w-3 h-3" />
-                              {formatViewCount(article.view_count || 0)}浏览
-                            </span>
-                          </div>
+                        <div className="space-y-0.5">
+                          {rest.slice(0, 3).map((course, idx) => (
+                            <a
+                              key={course.title}
+                              href={course.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group flex items-center gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-[var(--surface-3)]"
+                            >
+                              <span className="w-4 flex-shrink-0 text-center text-[13px] font-semibold text-[var(--ink-4)] group-hover:text-[var(--brand)]">
+                                {idx + 2}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--ink-2)] group-hover:text-[var(--brand)]">
+                                {course.title}
+                              </span>
+                              <span className="flex-shrink-0 text-[11px] text-[var(--ink-4)]">{course.learners}人看过</span>
+                            </a>
+                          ))}
                         </div>
                       </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </>
-        )}
-
-        {mainTab === 'learning' && (
-          <div className="pb-24 md:pb-8">
-            {/* Official learning center banner */}
-            <div className="relative overflow-hidden rounded-2xl mb-5 p-5 md:p-7 text-white shadow-lg"
-              style={{ background: 'linear-gradient(135deg, #1890FF 0%, #00B4FF 50%, #7B61FF 100%)' }}>
-              <div className="absolute inset-0 opacity-[0.12]" style={{
-                backgroundImage: 'radial-gradient(circle, #ffffff 1px, transparent 1px)',
-                backgroundSize: '22px 22px',
-              }} />
-              <div className="absolute w-44 h-44 rounded-full opacity-20 -top-16 -right-10"
-                style={{ background: 'radial-gradient(ellipse, rgba(255,255,255,0.6) 0%, transparent 70%)', filter: 'blur(24px)' }} />
-              <div className="relative z-10">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="px-2 py-0.5 bg-white/20 backdrop-blur rounded-full text-[10px] font-medium">官方内容</span>
-                  <span className="px-2 py-0.5 bg-white/20 backdrop-blur rounded-full text-[10px] font-medium">免费学习</span>
+                    );
+                  })}
                 </div>
-                <h2 className="text-lg md:text-xl font-bold mb-1">抖音电商学习中心</h2>
-                <p className="text-xs md:text-sm text-white/85 mb-4 max-w-lg leading-relaxed">
-                  新商成长 / 达人必修 / 经营实操三大路径，千川投放、短视频、直播、商城、搜索运营全场景实战课程，助你从 0 到 1 做好电商。
-                </p>
-                <a
-                  href={officialHomeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-white text-[#1890FF] rounded-full text-xs font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
-                >
-                  前往官方学习中心
-                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M7 17L17 7M9 7h8v8" />
-                  </svg>
-                </a>
+
+                {/* 全部课程分组 */}
+                {learningGroups.map((group) => (
+                  <section key={group.key} className="mt-5">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-base">{group.emoji}</span>
+                        <div>
+                          <h2 className="text-[15px] font-semibold text-[var(--ink)]">{group.title}</h2>
+                          <p className="text-[11px] text-[var(--ink-4)]">{group.desc}</p>
+                        </div>
+                      </div>
+                      <a
+                        href={officialHomeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-0.5 text-[11px] text-[var(--ink-4)] transition-colors hover:text-[var(--brand)]"
+                      >
+                        更多
+                        <ChevronRightIcon className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {group.courses.slice(0, 6).map((course) => (
+                        <a
+                          key={course.title}
+                          href={course.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dq-card dq-card-hover group flex flex-col p-4"
+                        >
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <span className="dq-badge dq-badge-brand">{course.tag}</span>
+                            {course.lessons && <span className="text-[11px] text-[var(--ink-4)]">{course.lessons}</span>}
+                          </div>
+                          <h3 className="line-clamp-2 min-h-[2.6em] text-[13px] font-medium leading-snug text-[var(--ink)] transition-colors group-hover:text-[var(--brand)]">
+                            {course.title}
+                          </h3>
+                          <div className="mt-2 flex items-center gap-3 text-[11px] text-[var(--ink-4)]">
+                            <span className="inline-flex items-center gap-0.5">
+                              <RemindIcon className="h-3 w-3" />
+                              {course.learners}
+                            </span>
+                            {course.rating && (
+                              <span className="inline-flex items-center gap-0.5 text-[#E08A00]">
+                                <StarIcon className="h-3 w-3" />
+                                {course.rating}
+                              </span>
+                            )}
+                          </div>
+                        </a>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+
+                <div className="dq-card mt-5 flex items-start gap-2.5 p-4">
+                  <HelpIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-[var(--ink-4)]" />
+                  <p className="text-[11px] leading-relaxed text-[var(--ink-4)]">
+                    学习中心课程内容来自抖音电商官方学习中心（school.jinritemai.com），课程链接均为官方地址，点击卡片即可前往学习。
+                  </p>
+                </div>
+              </>
+            )}
+          </main>
+
+          {/* 右侧栏 */}
+          <aside className="hidden w-[248px] flex-shrink-0 space-y-4 xl:block">
+            {/* 新规速递 */}
+            <div className="dq-card p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="dq-card-title">新规速递</h3>
+                <a href={officialHomeUrl} target="_blank" rel="noopener noreferrer" className="text-[11px] text-[var(--ink-4)] hover:text-[var(--brand)]">更多</a>
+              </div>
+              <div className="mb-2 flex gap-3 text-[11px]">
+                <button onClick={() => setRuleTab('latest')} className={ruleTab === 'latest' ? 'font-medium text-[var(--brand)]' : 'text-[var(--ink-4)]'}>最新</button>
+                <button onClick={() => setRuleTab('notice')} className={ruleTab === 'notice' ? 'font-medium text-[var(--brand)]' : 'text-[var(--ink-4)]'}>公告</button>
+              </div>
+              <div className="space-y-2.5">
+                {latestRules.length === 0 && <p className="text-[11px] text-[var(--ink-4)]">暂无内容</p>}
+                {latestRules.map((rule) => (
+                  <Link key={rule.id} href={`/announcements/${rule.id}`} className="group flex gap-3">
+                    <span className="w-11 flex-shrink-0 text-[11px] tabular-nums text-[var(--ink-4)]">{formatDate(rule.created_at)}</span>
+                    <span className="line-clamp-2 min-w-0 flex-1 text-[12px] leading-snug text-[var(--ink-2)] transition-colors group-hover:text-[var(--brand)]">
+                      {rule.title}
+                    </span>
+                  </Link>
+                ))}
               </div>
             </div>
 
-            {/* Learning groups */}
-            {learningGroups.map(group => (
-              <section key={group.key} className="mb-7">
-                <div className="flex items-center gap-3 mb-1">
-                  <span className={`w-9 h-9 rounded-xl bg-gradient-to-br ${group.gradient} text-white flex items-center justify-center text-base shadow-sm`}>
-                    {group.emoji}
-                  </span>
-                  <div>
-                    <h3 className="text-sm font-bold text-gray-800">{group.title}</h3>
-                    <p className="text-[10px] text-gray-400 mt-0.5">{group.desc}</p>
-                  </div>
+            {/* 最近学习 / 我的收藏 */}
+            <div className="dq-card p-4">
+              <div className="mb-2 flex items-center gap-4 text-[13px]">
+                <span className="font-medium text-[var(--ink)]">最近学习</span>
+                <span className="text-[var(--ink-4)]">我的收藏</span>
+              </div>
+              {user ? (
+                <p className="py-4 text-center text-[12px] text-[var(--ink-4)]">暂无学习记录</p>
+              ) : (
+                <div className="py-3 text-center">
+                  <p className="mb-2 text-[12px] text-[var(--ink-4)]">登录后同步学习记录与收藏</p>
+                  <Link href="/login" className="dq-btn dq-btn-outline dq-btn-sm">立即登录</Link>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
-                  {group.courses.map((course, idx) => (
-                    <a
-                      key={`${group.key}-${idx}`}
-                      href={course.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group block bg-white rounded-2xl shadow-sm p-4 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 border border-transparent hover:border-blue-100"
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-medium border ${getTagColor(course.tag)}`}>
-                          {course.tag}
-                        </span>
-                        <svg className="w-3.5 h-3.5 text-gray-300 group-hover:text-[#1890FF] transition-colors flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M7 17L17 7M9 7h8v8" />
-                        </svg>
-                      </div>
-                      <h4 className="text-[13px] font-medium text-gray-800 leading-snug line-clamp-2 group-hover:text-[#1890FF] transition-colors min-h-[2.5rem]">
-                        {course.title}
-                      </h4>
-                      <div className="flex items-center gap-2.5 mt-2.5 text-[10px] text-gray-400">
-                        <span className="inline-flex items-center gap-1">
-                          <RemindIcon className="w-3 h-3" />
-                          {course.learners}人学习
-                        </span>
-                        {course.rating && (
-                          <span className="inline-flex items-center gap-0.5 text-amber-500">
-                            <StarIcon className="w-3 h-3" />
-                            {course.rating}
-                          </span>
-                        )}
-                        {course.lessons && (
-                          <span className="inline-flex items-center gap-1">
-                            <EditIcon className="w-3 h-3" />
-                            {course.lessons}
-                          </span>
-                        )}
-                      </div>
-                    </a>
-                  ))}
-                </div>
-              </section>
-            ))}
-
-            {/* Bottom disclaimer */}
-            <div className="bg-white rounded-2xl shadow-sm p-4 flex items-start gap-2.5">
-              <HelpIcon className="w-4 h-4 text-gray-300 flex-shrink-0 mt-0.5" />
-              <p className="text-[11px] text-gray-400 leading-relaxed">
-                学习中心课程内容来自抖音电商官方学习中心（school.jinritemai.com），课程链接均为官方地址，点击卡片即可前往学习。
-              </p>
+              )}
             </div>
-          </div>
-        )}
+
+            {/* 常用工具 */}
+            <div className="dq-card p-4">
+              <h3 className="dq-card-title mb-2">常用工具</h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { label: '领券中心', href: '/#coupons', icon: CouponIcon },
+                  { label: '我的订单', href: '/profile/order', icon: ShoppingBagIcon },
+                  { label: '快捷回兑', href: '/profile/back', icon: CouponIcon },
+                  { label: '在线客服', href: '/support', icon: HeadphoneIcon },
+                ].map((tool) => {
+                  const Icon = tool.icon;
+                  return (
+                    <Link key={tool.label} href={tool.href} className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-[11px] text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-3)] hover:text-[var(--brand)]">
+                      <Icon className="h-3.5 w-3.5 text-[var(--brand)]" />
+                      {tool.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 底部推广位 */}
+            <Link href="/#coupons" className="block overflow-hidden rounded-2xl bg-gradient-to-br from-[#FFEDF1] to-[#FFD9E2] p-4 transition-transform hover:-translate-y-0.5">
+              <div className="text-[13px] font-semibold text-[#B0123A]">好物集结中</div>
+              <div className="mt-1 text-[11px] leading-relaxed text-[#B0123A]/70">抢平台消费券，获至高 5 倍曝光</div>
+              <span className="mt-2 inline-flex h-7 items-center rounded-full bg-white px-3 text-[11px] font-medium text-[#B0123A]">立即参与</span>
+            </Link>
+          </aside>
+        </div>
       </div>
 
       <Footer />
       <BottomNav active="messages" />
     </div>
+  );
+}
+
+function SidebarItem({
+  active,
+  onClick,
+  icon,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex h-10 w-full items-center gap-2 rounded-lg px-3 text-[13px] transition-colors ${
+        active
+          ? 'bg-[var(--brand-soft)] font-medium text-[var(--brand)] shadow-[inset_3px_0_0_var(--brand)]'
+          : 'text-[var(--ink-2)] hover:bg-[var(--surface-3)] hover:text-[var(--ink)]'
+      }`}
+    >
+      {icon}
+      <span className="truncate">{children}</span>
+    </button>
   );
 }

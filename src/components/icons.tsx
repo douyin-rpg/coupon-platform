@@ -156,6 +156,39 @@ export function CheckCircleIcon({ className = "w-5 h-5" }: IconProps) {
   return <IconParkCheckOne theme="outline" size="1em" {...iconTheme} className={className} />;
 }
 
+export function CheckMarkIcon({ className = "w-5 h-5" }: IconProps) {
+  return (
+    <svg
+      className={`block ${className}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12.4l4.4 4.4L19 7.2" />
+    </svg>
+  );
+}
+
+export function PlusMarkIcon({ className = "w-5 h-5" }: IconProps) {
+  return (
+    <svg
+      className={`block ${className}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
 export function AlertIcon({ className = "w-4 h-4" }: IconProps) {
   return <IconParkAttention theme="outline" size="1em" {...iconTheme} className={className} />;
 }

@@ -27,10 +27,10 @@ interface Withdrawal {
   users: WithdrawalUser | null;
 }
 
-const STATUS: Record<string, { label: string; dot: string; text: string; badge: string }> = {
-  pending: { label: '待审核', dot: 'bg-amber-400', text: 'text-amber-600', badge: 'bg-amber-50 border-amber-200' },
-  approved: { label: '已通过', dot: 'bg-green-500', text: 'text-green-600', badge: 'bg-green-50 border-green-200' },
-  rejected: { label: '已拒绝', dot: 'bg-red-500', text: 'text-red-600', badge: 'bg-red-50 border-red-200' },
+const STATUS: Record<string, { label: string; badge: string }> = {
+  pending: { label: '待审核', badge: 'dq-badge-gray' },
+  approved: { label: '已通过', badge: 'dq-badge-brand' },
+  rejected: { label: '已拒绝', badge: 'dq-badge-red' },
 };
 
 export default function AdminWithdrawalsPage() {
@@ -116,23 +116,28 @@ export default function AdminWithdrawalsPage() {
   };
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">提现审核</h1>
-        <span className="bg-amber-500 text-white text-xs px-2 py-1 rounded-full">{pendingCount} 条待审核</span>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">提现审核</h1>
+          <p className="admin-page-sub">审核用户提现申请，确认打款金额与拒绝原因</p>
+        </div>
+        <div className="admin-page-actions">
+          <span className="dq-badge dq-badge-red dq-badge-lg">{pendingCount} 条待审核</span>
+        </div>
       </div>
 
       {message && (
-        <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+        <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
           {message.text}
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px]">
+      <div className="dq-card overflow-hidden">
+        <div className="admin-table-wrap">
+          <table className="w-full min-w-[980px]">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100 text-left">
+              <tr className="text-left">
                 <th className="px-4 py-3 text-xs font-medium text-gray-500">申请日期</th>
                 <th className="px-4 py-3 text-xs font-medium text-gray-500">用户名</th>
                 <th className="px-4 py-3 text-xs font-medium text-gray-500">提现金额</th>
@@ -145,16 +150,16 @@ export default function AdminWithdrawalsPage() {
             </thead>
             <tbody>
               {withdrawals.map((w) => {
-                const st = STATUS[w.status] || { label: w.status, dot: 'bg-gray-400', text: 'text-gray-500', badge: 'bg-gray-50 border-gray-200' };
+                const st = STATUS[w.status] || { label: w.status, badge: 'dq-badge-gray' };
                 const amount = toAmount(w);
                 const fee = toFee(w);
                 const userInfo = w.users as unknown as WithdrawalUser | null;
                 return (
-                  <tr key={w.id} className="border-b border-gray-50 hover:bg-gray-50/60 transition cursor-pointer" onClick={() => openDetail(w)}>
+                  <tr key={w.id} className="cursor-pointer transition-colors" onClick={() => openDetail(w)}>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{fmtTime(w.created_at)}</td>
-                    <td className="px-4 py-3 text-sm font-medium text-gray-800">{userInfo?.real_name || '-'}<span className="text-gray-400 font-normal ml-1">({userInfo?.username || '-'})</span></td>
+                    <td className="px-4 py-3 text-[13px] font-medium text-gray-800">{userInfo?.real_name || '-'}<span className="ml-1 font-normal text-gray-400">({userInfo?.username || '-'})</span></td>
                     <td className="px-4 py-3">
-                      <div className="text-[15px] font-bold tabular-nums text-[#FE2C55]">¥{amount.toFixed(2)}</div>
+                      <div className="text-[15px] font-semibold tabular-nums text-[var(--price)]">¥{amount.toFixed(2)}</div>
                       <div className="text-[11px] text-gray-400 tabular-nums">(已扣: {fee})</div>
                     </td>
                     <td className="px-4 py-3">
@@ -167,23 +172,20 @@ export default function AdminWithdrawalsPage() {
                     <td className="px-4 py-3 text-xs font-mono text-gray-500">{w.user_ip || '-'}</td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{w.processed_at ? fmtDate(w.processed_at) : '-'}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-full border ${st.badge} ${st.text}`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
-                        {st.label}
-                      </span>
+                      <span className={`dq-badge ${st.badge}`}>{st.label}</span>
                     </td>
                     <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                       {w.status === 'pending' && (
                         <div className="flex gap-1.5">
                           <button
                             onClick={() => openAction(w, 'approve')}
-                            className="text-xs text-white bg-green-500 hover:bg-green-600 px-2.5 py-1 rounded-lg transition"
+                            className="dq-btn dq-btn-sm dq-btn-primary"
                           >
                             通过
                           </button>
                           <button
                             onClick={() => openAction(w, 'reject')}
-                            className="text-xs text-white bg-red-500 hover:bg-red-600 px-2.5 py-1 rounded-lg transition"
+                            className="dq-btn dq-btn-sm dq-btn-danger"
                           >
                             拒绝
                           </button>
@@ -200,13 +202,13 @@ export default function AdminWithdrawalsPage() {
           </table>
         </div>
         {withdrawals.length === 0 && (
-          <div className="py-12 text-center text-gray-400">暂无提现申请</div>
+          <div className="py-14 text-center text-[13px] text-[var(--ink-4)]">暂无提现申请</div>
         )}
       </div>
 
       {/* 详情弹窗 */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>提现申请详情</DialogTitle>
             <DialogDescription>
@@ -215,21 +217,21 @@ export default function AdminWithdrawalsPage() {
           </DialogHeader>
           {selectedWithdrawal && (
             <div className="space-y-3 py-2 text-sm">
-              <div className="grid grid-cols-3 gap-3 bg-gray-50 rounded-lg p-3">
+              <div className="grid grid-cols-3 gap-3 rounded-lg bg-[var(--surface-2)] p-3">
                 <div>
                   <p className="text-xs text-gray-400">申请金额</p>
-                  <p className="font-bold tabular-nums text-[#FE2C55]">¥{parseFloat(selectedWithdrawal.amount).toFixed(2)}</p>
+                  <p className="font-semibold tabular-nums text-[var(--price)]">¥{parseFloat(selectedWithdrawal.amount).toFixed(2)}</p>
                 </div>
                 <div>
                   <p className="text-xs text-gray-400">手续费</p>
-                  <p className="font-bold tabular-nums text-gray-600">¥{toFee(selectedWithdrawal)}</p>
+                  <p className="font-semibold tabular-nums text-gray-600">¥{toFee(selectedWithdrawal)}</p>
                 </div>
                 <div>
                   <p className="text-xs text-gray-400">实际到账</p>
-                  <p className="font-bold tabular-nums text-green-600">¥{toAmount(selectedWithdrawal).toFixed(2)}</p>
+                  <p className="font-semibold tabular-nums text-[var(--brand)]">¥{toAmount(selectedWithdrawal).toFixed(2)}</p>
                 </div>
               </div>
-              <div className="text-xs text-gray-600 space-y-1">
+              <div className="space-y-1 text-xs text-gray-600">
                 <p><span className="text-gray-400">开户名：</span>{selectedWithdrawal.bank_account_name || '-'}</p>
                 <p><span className="text-gray-400">开户银行：</span>{selectedWithdrawal.bank_name || '-'}</p>
                 <p><span className="text-gray-400">银行卡号：</span><span className="font-mono">{selectedWithdrawal.bank_card_number || '-'}</span></p>
@@ -238,7 +240,7 @@ export default function AdminWithdrawalsPage() {
                 {selectedWithdrawal.processed_at && <p><span className="text-gray-400">审核时间：</span>{fmtDate(selectedWithdrawal.processed_at)}</p>}
               </div>
               {selectedWithdrawal.admin_note && (
-                <div className="bg-orange-50 border border-orange-100 rounded-lg p-3 text-xs text-orange-700">
+                <div className="rounded-lg bg-[rgba(254,44,85,0.06)] p-3 text-xs text-[var(--price)]">
                   审核备注/拒绝原因：{selectedWithdrawal.admin_note}
                 </div>
               )}
@@ -246,13 +248,13 @@ export default function AdminWithdrawalsPage() {
                 <div className="flex gap-2 pt-1">
                   <button
                     onClick={() => openAction(selectedWithdrawal, 'approve')}
-                    className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-green-500 hover:bg-green-600 transition active:scale-[0.97]"
+                    className="dq-btn dq-btn-primary flex-1"
                   >
                     通过
                   </button>
                   <button
                     onClick={() => openAction(selectedWithdrawal, 'reject')}
-                    className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition active:scale-[0.97]"
+                    className="dq-btn dq-btn-danger flex-1"
                   >
                     拒绝
                   </button>
@@ -265,22 +267,22 @@ export default function AdminWithdrawalsPage() {
 
       {/* 审核操作弹窗 */}
       <Dialog open={actionOpen} onOpenChange={setActionOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{actionType === 'approve' ? '通过提现申请' : '拒绝提现申请'}</DialogTitle>
             <DialogDescription>
               {selectedWithdrawal && (
                 <span>
                   用户 {(selectedWithdrawal.users as unknown as WithdrawalUser | null)?.real_name} 申请提现
-                  <span className="font-bold text-[#FE2C55]"> ¥{parseFloat(selectedWithdrawal.amount).toFixed(2)}</span>
-                  （实际到账 <span className="font-bold text-green-600">¥{toAmount(selectedWithdrawal).toFixed(2)}</span>）
+                  <span className="font-semibold text-[var(--price)]"> ¥{parseFloat(selectedWithdrawal.amount).toFixed(2)}</span>
+                  （实际到账 <span className="font-semibold text-[var(--brand)]">¥{toAmount(selectedWithdrawal).toFixed(2)}</span>）
                   至 <span className="font-mono">{selectedWithdrawal.bank_card_number || '-'}</span>（{selectedWithdrawal.bank_name}）
                 </span>
               )}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className={`rounded-lg p-3 text-xs ${actionType === 'approve' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+            <div className={`rounded-lg p-3 text-xs ${actionType === 'approve' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
               {actionType === 'approve'
                 ? '通过后按“实际到账金额”打款至用户收款账号，手续费由平台收取，资金明细将标记到账。'
                 : '拒绝后将返还已预扣的提现金额（含手续费）到用户余额，请填写原因告知用户。'}
@@ -291,18 +293,13 @@ export default function AdminWithdrawalsPage() {
                 value={adminNote}
                 onChange={(e) => setAdminNote(e.target.value)}
                 placeholder={actionType === 'reject' ? '请填写拒绝原因，例如：账户信息有误' : '可选备注'}
-                className="rounded-xl"
               />
             </div>
             {message && message.type === 'error' && (
-              <p className="text-xs text-red-500 bg-red-50 p-2 rounded-lg">{message.text}</p>
+              <p className="rounded-lg bg-[rgba(254,44,85,0.08)] px-2 py-1.5 text-xs text-[var(--price)]">{message.text}</p>
             )}
             <button
-              className="w-full py-3 rounded-xl text-sm font-bold text-white transition-all active:scale-[0.97] disabled:opacity-50"
-              style={{
-                background: loading ? '#ccc' : actionType === 'approve' ? '#16A34A' : '#DC2626',
-                color: loading ? '#999' : '#fff',
-              }}
+              className={`dq-btn w-full ${actionType === 'approve' ? 'dq-btn-primary' : 'dq-btn-danger'}`}
               onClick={handleAction}
               disabled={loading}
             >

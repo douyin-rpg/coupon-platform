@@ -4,6 +4,22 @@ import { verifyAuth } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 
 // 绑定收款账户
+/** Luhn 校验（银联卡号校验位） */
+function luhnValid(cardNumber: string): boolean {
+  const digits = cardNumber.replace(/\D/g, "");
+  if (digits.length < 12) return false;
+  let sum = 0;
+  for (let i = 0; i < digits.length; i += 1) {
+    let n = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
+    sum += n;
+  }
+  return sum % 10 === 0;
+}
+
 export async function POST(request: NextRequest) {
   const userId = await verifyAuth(request);
   if (!userId) {
@@ -52,9 +68,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "支付密码错误" }, { status: 400 });
   }
 
-  // 校验银行卡号（16-19位数字）
+  // 校验银行卡号（16-19 位数字 + Luhn 校验）
   if (!/^\d{16,19}$/.test(bank_card_number)) {
     return NextResponse.json({ error: "银行卡号格式不正确" }, { status: 400 });
+  }
+  if (!luhnValid(bank_card_number)) {
+    return NextResponse.json({ error: "银行卡号校验未通过，请核对后重试" }, { status: 400 });
+  }
+
+  // 校验持卡人姓名与开户行
+  if (!/^[\u4e00-\u9fa5A-Za-z·\s]{2,20}$/.test(String(bank_account_name).trim())) {
+    return NextResponse.json({ error: "持卡人姓名格式不正确" }, { status: 400 });
+  }
+  if (String(bank_name).trim().length < 2 || String(bank_name).trim().length > 50) {
+    return NextResponse.json({ error: "开户银行名称不正确" }, { status: 400 });
   }
 
   const { error } = await supabase

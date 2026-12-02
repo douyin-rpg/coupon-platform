@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -162,56 +160,59 @@ export default function AdminCouponsPage() {
   };
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">优惠券管理</h1>
-        <Button className="bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={openAdd}>
-          新增优惠券
-        </Button>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">优惠券管理</h1>
+          <p className="admin-page-sub">管理抢购券信息、库存与上下架状态</p>
+        </div>
+        <div className="admin-page-actions">
+          <button className="dq-btn dq-btn-primary" onClick={openAdd}>
+            新增优惠券
+          </button>
+        </div>
       </div>
 
       {message && (
-        <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+        <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
           {message.text}
         </div>
       )}
 
       <div className="space-y-3">
         {coupons.length === 0 ? (
-          <Card className="border-0 shadow-sm"><CardContent className="py-12 text-center text-gray-400">暂无优惠券</CardContent></Card>
+          <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无优惠券</div>
         ) : (
           coupons.map((c) => (
-            <Card key={c.id} className="border-0 shadow-sm">
-              <CardContent className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  {c.image_url ? (
-                    <img src={c.image_url} alt={c.name} className="w-12 h-12 rounded-xl object-cover" />
-                  ) : (
-                    <div className="w-12 h-12 bg-[#1890FF]/10 rounded-xl flex items-center justify-center">
-                      <span className="text-[#1890FF] font-bold text-sm">券</span>
-                    </div>
-                  )}
-                  <div>
-                    <h3 className="font-medium text-gray-800">{c.name}</h3>
-                    <p className="text-sm text-gray-500">
-                      场次：{(c.grab_sessions as unknown as { name: string } | null)?.name || '未知'} ·
-                      {c.categories ? ` 分类：${(c.categories as unknown as { name: string }).name} ·` : ''}
-                      {' '}价格：¥{parseFloat(c.price).toLocaleString()} ·
-                      已售：{c.sold_count || 0} ·
-                      剩余：{c.remaining_quantity}/{c.total_quantity}
-                    </p>
+            <div key={c.id} className="dq-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                {c.image_url ? (
+                  <img src={c.image_url} alt={c.name} className="h-12 w-12 flex-shrink-0 rounded-xl object-cover" />
+                ) : (
+                  <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)]">
+                    <span className="text-[13px] font-semibold text-[var(--brand)]">券</span>
                   </div>
+                )}
+                <div className="min-w-0">
+                  <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{c.name}</h3>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--ink-3)]">
+                    场次：{(c.grab_sessions as unknown as { name: string } | null)?.name || '未知'} ·
+                    {c.categories ? ` 分类：${(c.categories as unknown as { name: string }).name} ·` : ''}
+                    {' '}价格：<span className="font-semibold text-[var(--price)]">¥{parseFloat(c.price).toLocaleString()}</span> ·
+                    已售：{c.sold_count || 0} ·
+                    剩余：{c.remaining_quantity}/{c.total_quantity}
+                  </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Badge className={c.is_active ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-500'}>
-                    {c.is_active ? '上架' : '下架'}
-                  </Badge>
-                  <Switch checked={c.is_active} onCheckedChange={() => handleToggleActive(c)} />
-                  <Button variant="outline" size="sm" onClick={() => openEdit(c)}>编辑</Button>
-                  <Button variant="outline" size="sm" className="text-red-500 hover:text-red-700" onClick={() => handleDelete(c.id)}>删除</Button>
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0 sm:gap-3">
+                <Badge className={c.is_active ? 'dq-badge dq-badge-brand' : 'dq-badge dq-badge-gray'}>
+                  {c.is_active ? '上架' : '下架'}
+                </Badge>
+                <Switch checked={c.is_active} onCheckedChange={() => handleToggleActive(c)} />
+                <button className="dq-btn dq-btn-sm dq-btn-outline" onClick={() => openEdit(c)}>编辑</button>
+                <button className="dq-btn dq-btn-sm dq-btn-danger" onClick={() => handleDelete(c.id)}>删除</button>
+              </div>
+            </div>
           ))
         )}
       </div>
@@ -221,9 +222,9 @@ export default function AdminCouponsPage() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editId ? '编辑优惠券' : '新增优惠券'}</DialogTitle>
-            <DialogDescription className="text-gray-500">{editId ? '修改优惠券信息' : '添加新的抢购优惠券'}</DialogDescription>
+            <DialogDescription>{editId ? '修改优惠券信息' : '添加新的抢购优惠券'}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2 max-h-[70vh] overflow-y-auto">
+          <div className="max-h-[70vh] space-y-4 overflow-y-auto py-2">
             <div className="space-y-2">
               <Label>券名称 *</Label>
               <Input placeholder="如：抖音1000元无门槛优惠券" value={name} onChange={(e) => setName(e.target.value)} />
@@ -258,14 +259,14 @@ export default function AdminCouponsPage() {
               <Label>商品图片</Label>
               <div className="flex items-center gap-3">
                 <input ref={fileInputRef} type="file" accept="image/*" onChange={handleUpload} className="hidden" />
-                <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                <button className="dq-btn dq-btn-sm dq-btn-outline flex-shrink-0" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                   {uploading ? '上传中...' : '本地上传'}
-                </Button>
+                </button>
                 <Input className="flex-1" placeholder="或输入图片链接" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
               </div>
               {imageUrl && (
                 <div className="mt-2">
-                  <img src={imageUrl} alt="预览" className="w-24 h-24 rounded-lg object-cover border" />
+                  <img src={imageUrl} alt="预览" className="h-24 w-24 rounded-lg border border-[var(--hairline)] object-cover" />
                 </div>
               )}
             </div>
@@ -293,9 +294,9 @@ export default function AdminCouponsPage() {
                 </Select>
               </div>
             </div>
-            <Button className="w-full bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={handleSave} disabled={loading || !name || !price || !totalQuantity || !sessionId}>
+            <button className="dq-btn dq-btn-primary w-full" onClick={handleSave} disabled={loading || !name || !price || !totalQuantity || !sessionId}>
               {loading ? '保存中...' : editId ? '保存修改' : '创建优惠券'}
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>

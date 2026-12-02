@@ -1,9 +1,6 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -107,127 +104,124 @@ export default function AdminRedemptionsPage() {
   };
 
   const statusMap: Record<string, { label: string; color: string }> = {
-    pending: { label: '待审核', color: 'bg-amber-500 text-white' },
-    approved: { label: '已通过', color: 'bg-green-500 text-white' },
-    rejected: { label: '已拒绝', color: 'bg-red-500 text-white' },
+    pending: { label: '待审核', color: 'dq-badge-gray' },
+    approved: { label: '已通过', color: 'dq-badge-brand' },
+    rejected: { label: '已拒绝', color: 'dq-badge-red' },
   };
 
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold">回兑审核</h1>
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 text-sm text-gray-500 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoRefresh}
-                onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="w-4 h-4 accent-[#1890FF]"
-              />
-              实时刷新 (3s)
-            </label>
-            {pendingCount > 0 && (
-              <>
-                <Button
-                  onClick={() => { setBatchAction('approve'); setBatchOpen(true); }}
-                  className="bg-green-600 hover:bg-green-700 text-white"
-                >
-                  一键全部通过 ({pendingCount})
-                </Button>
-                <Button
-                  onClick={() => { setBatchAction('reject'); setBatchOpen(true); }}
-                  variant="outline"
-                  className="text-red-600 border-red-200 hover:bg-red-50"
-                >
-                  一键全部拒绝
-                </Button>
-              </>
-            )}
-          </div>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">回兑审核</h1>
+          <p className="admin-page-sub">审核用户券回兑申请，通过后返还金额 + 5% 奖励</p>
         </div>
-
-        {message && (
-          <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-            {message.text}
-          </div>
-        )}
-
-        <div className="space-y-3">
-          {requests.length === 0 ? (
-            <Card className="border-0 shadow-sm"><CardContent className="py-12 text-center text-gray-400">暂无回兑申请</CardContent></Card>
-          ) : (
-            requests.map((r) => {
-              const couponInfo = r.user_coupons as unknown as { payment_amount: string; coupons: { name: string; price: string } } | null;
-              const userInfo = r.users as unknown as { username: string; real_name: string } | null;
-              const st = statusMap[r.status] || { label: r.status, color: 'bg-gray-400 text-white' };
-              const paymentAmount = couponInfo ? parseFloat(couponInfo.payment_amount) : 0;
-
-              return (
-                <Card key={r.id} className="border-0 shadow-sm">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-gradient-to-br from-purple-50 to-blue-50 rounded-xl flex items-center justify-center">
-                          <svg className="w-6 h-6 text-[#7B61FF]" viewBox="0 0 24 24" fill="none">
-                            <path d="M4 4h16v12H4z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                            <path d="M4 8h16" stroke="currentColor" strokeWidth="1.5" />
-                            <path d="M8 12h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                          </svg>
-                        </div>
-                        <div>
-                          <h3 className="font-medium">{couponInfo?.coupons?.name || '优惠券'} - 回兑申请</h3>
-                          <p className="text-sm text-gray-500">
-                            申请人：{userInfo?.real_name || '未知'}（{userInfo?.username || '未知'}） · 
-                            支付金额：<span className="text-[#FF6B35] font-medium">¥{paymentAmount.toLocaleString('zh-CN')}</span>
-                          </p>
-                          <p className="text-xs text-gray-400 mt-0.5">
-                            申请时间：{new Date(r.created_at).toLocaleString()}
-                            {r.processed_at && ` · 处理时间：${new Date(r.processed_at).toLocaleString()}`}
-                          </p>
-                          {r.admin_note && <p className="text-sm text-gray-500 mt-1">备注：{r.admin_note}</p>}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <Badge className={st.color}>{st.label}</Badge>
-                        {r.status === 'pending' && (
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              className="bg-green-600 hover:bg-green-700 text-white"
-                              onClick={() => {
-                                setSelectedRequest(r);
-                                setActionType('approve');
-                                setAdminNote('');
-                                setActionOpen(true);
-                              }}
-                            >
-                              通过
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="text-red-600 border-red-200 hover:bg-red-50"
-                              onClick={() => {
-                                setSelectedRequest(r);
-                                setActionType('reject');
-                                setAdminNote('');
-                                setActionOpen(true);
-                              }}
-                            >
-                              拒绝
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })
+        <div className="admin-page-actions">
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--ink-3)]">
+            <input
+              type="checkbox"
+              checked={autoRefresh}
+              onChange={(e) => setAutoRefresh(e.target.checked)}
+              className="h-4 w-4 accent-[var(--brand)]"
+            />
+            实时刷新 (3s)
+          </label>
+          {pendingCount > 0 && (
+            <>
+              <button
+                onClick={() => { setBatchAction('approve'); setBatchOpen(true); }}
+                className="dq-btn dq-btn-sm dq-btn-primary"
+              >
+                一键全部通过 ({pendingCount})
+              </button>
+              <button
+                onClick={() => { setBatchAction('reject'); setBatchOpen(true); }}
+                className="dq-btn dq-btn-sm dq-btn-danger"
+              >
+                一键全部拒绝
+              </button>
+            </>
           )}
         </div>
+      </div>
+
+      {message && (
+        <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
+          {message.text}
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {requests.length === 0 ? (
+          <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无回兑申请</div>
+        ) : (
+          requests.map((r) => {
+            const couponInfo = r.user_coupons as unknown as { payment_amount: string; coupons: { name: string; price: string } } | null;
+            const userInfo = r.users as unknown as { username: string; real_name: string } | null;
+            const st = statusMap[r.status] || { label: r.status, color: 'dq-badge-gray' };
+            const paymentAmount = couponInfo ? parseFloat(couponInfo.payment_amount) : 0;
+
+            return (
+              <div key={r.id} className="dq-card p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                    <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)]">
+                      <svg className="h-6 w-6 text-[var(--brand)]" viewBox="0 0 24 24" fill="none">
+                        <path d="M4 4h16v12H4z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                        <path d="M4 8h16" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M8 12h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      </svg>
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{couponInfo?.coupons?.name || '优惠券'} - 回兑申请</h3>
+                      <p className="mt-0.5 text-[12.5px] text-[var(--ink-3)]">
+                        申请人：{userInfo?.real_name || '未知'}（{userInfo?.username || '未知'}） ·
+                        支付金额：<span className="font-semibold text-[var(--price)]">¥{paymentAmount.toLocaleString('zh-CN')}</span>
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--ink-4)]">
+                        申请时间：{new Date(r.created_at).toLocaleString()}
+                        {r.processed_at && ` · 处理时间：${new Date(r.processed_at).toLocaleString()}`}
+                      </p>
+                      {r.admin_note && <p className="mt-1 text-[13px] text-[var(--ink-3)]">备注：{r.admin_note}</p>}
+                    </div>
+                  </div>
+                  <div className="flex flex-shrink-0 flex-wrap items-center gap-2 sm:gap-3">
+                    <span className={`dq-badge ${st.color}`}>{st.label}</span>
+                    {r.status === 'pending' && (
+                      <div className="flex gap-2">
+                        <button
+                          className="dq-btn dq-btn-sm dq-btn-primary"
+                          onClick={() => {
+                            setSelectedRequest(r);
+                            setActionType('approve');
+                            setAdminNote('');
+                            setActionOpen(true);
+                          }}
+                        >
+                          通过
+                        </button>
+                        <button
+                          className="dq-btn dq-btn-sm dq-btn-danger"
+                          onClick={() => {
+                            setSelectedRequest(r);
+                            setActionType('reject');
+                            setAdminNote('');
+                            setActionOpen(true);
+                          }}
+                        >
+                          拒绝
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
 
       {/* Single Action Dialog */}
       <Dialog open={actionOpen} onOpenChange={setActionOpen}>
@@ -235,19 +229,19 @@ export default function AdminRedemptionsPage() {
           <DialogHeader>
             <DialogTitle>{actionType === 'approve' ? '通过回兑申请' : '拒绝回兑申请'}</DialogTitle>
             <DialogDescription>
-              {actionType === 'approve' 
-                ? '通过后将返还用户支付金额 + 5%奖励到余额。' 
+              {actionType === 'approve'
+                ? '通过后将返还用户支付金额 + 5%奖励到余额。'
                 : '拒绝后将仅返还用户支付金额到余额。'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+            <div className="rounded-lg bg-[var(--surface-2)] p-3">
               {selectedRequest && (
-                <div className="text-sm text-amber-700">
+                <div className="text-[13px] text-[var(--ink-2)]">
                   <p>券名称：{(selectedRequest.user_coupons as unknown as { coupons: { name: string } })?.coupons?.name}</p>
                   <p>支付金额：¥{((selectedRequest.user_coupons as unknown as { payment_amount: string })?.payment_amount || '0')} </p>
                   {actionType === 'approve' && (
-                    <p className="font-bold mt-1">返还总计：¥{(parseFloat((selectedRequest.user_coupons as unknown as { payment_amount: string })?.payment_amount || '0') * 1.05).toFixed(2)}</p>
+                    <p className="mt-1 font-semibold text-[var(--price)]">返还总计：¥{(parseFloat((selectedRequest.user_coupons as unknown as { payment_amount: string })?.payment_amount || '0') * 1.05).toFixed(2)}</p>
                   )}
                 </div>
               )}
@@ -256,13 +250,13 @@ export default function AdminRedemptionsPage() {
               <Label>管理员备注（可选）</Label>
               <Textarea placeholder="填写审核备注..." value={adminNote} onChange={(e) => setAdminNote(e.target.value)} />
             </div>
-            <Button
-              className={`w-full text-white font-semibold ${actionType === 'approve' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'}`}
+            <button
+              className={`dq-btn w-full ${actionType === 'approve' ? 'dq-btn-primary' : 'dq-btn-danger'}`}
               onClick={handleAction}
               disabled={loading}
             >
               {loading ? '处理中...' : actionType === 'approve' ? '确认通过' : '确认拒绝'}
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>
@@ -279,9 +273,9 @@ export default function AdminRedemptionsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className={`rounded-lg p-4 ${batchAction === 'approve' ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}`}>
+            <div className="rounded-lg bg-[var(--surface-2)] p-4">
               <div className="flex items-center gap-3">
-                <svg className={`w-8 h-8 ${batchAction === 'approve' ? 'text-green-500' : 'text-red-500'}`} viewBox="0 0 24 24" fill="none">
+                <svg className={`h-8 w-8 ${batchAction === 'approve' ? 'text-[var(--brand)]' : 'text-[var(--price)]'}`} viewBox="0 0 24 24" fill="none">
                   {batchAction === 'approve' ? (
                     <>
                       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
@@ -295,34 +289,32 @@ export default function AdminRedemptionsPage() {
                   )}
                 </svg>
                 <div>
-                  <p className="font-bold text-sm">{pendingCount} 条待审核申请</p>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <p className="text-sm font-semibold">{pendingCount} 条待审核申请</p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-3)]">
                     {batchAction === 'approve' ? '通过后每位用户将获得支付金额 + 5%奖励' : '拒绝后每位用户将获得支付金额退回'}
                   </p>
                 </div>
               </div>
             </div>
             <div className="flex gap-3">
-              <Button
-                variant="outline"
-                className="flex-1"
+              <button
+                className="dq-btn dq-btn-outline flex-1"
                 onClick={() => setBatchOpen(false)}
                 disabled={batchLoading}
               >
                 取消
-              </Button>
-              <Button
-                className={`flex-1 text-white font-semibold ${batchAction === 'approve' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'}`}
+              </button>
+              <button
+                className={`dq-btn flex-1 ${batchAction === 'approve' ? 'dq-btn-primary' : 'dq-btn-danger'}`}
                 onClick={handleBatchAction}
                 disabled={batchLoading}
               >
                 {batchLoading ? '处理中...' : `确认${batchAction === 'approve' ? '全部通过' : '全部拒绝'}`}
-              </Button>
+              </button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
-
     </div>
   );
 }

@@ -2,7 +2,10 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/auth-context';
+import Link from 'next/link';
+import { AlertIcon, ChevronRightIcon, FileTextIcon, WalletIcon } from '@/components/icons';
 
+import { PageHeader } from '@/components/profile/ui';
 interface Withdrawal {
   id: string;
   amount: string;
@@ -17,10 +20,12 @@ interface Withdrawal {
   processed_at: string | null;
 }
 
+const CYAN_BADGE = 'dq-badge bg-[#22CEE0]/10 text-[#0B7F8C]';
+
 const STATUS: Record<string, { label: string; badge: string }> = {
-  pending: { label: '待审核', badge: 'bg-amber-50 text-amber-600 border-amber-200' },
-  approved: { label: '已通过', badge: 'bg-green-50 text-green-600 border-green-200' },
-  rejected: { label: '已拒绝', badge: 'bg-red-50 text-red-600 border-red-200' },
+  pending: { label: '待审核', badge: 'dq-badge dq-badge-brand' },
+  approved: { label: '已通过', badge: CYAN_BADGE },
+  rejected: { label: '已拒绝', badge: 'dq-badge dq-badge-red' },
 };
 
 export default function WithdrawPage() {
@@ -86,124 +91,209 @@ export default function WithdrawPage() {
 
   const fmtTime = (t: string) => new Date(t).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+  const verified = user?.verifyStatus === "verified";
+
   return (
-    <div className="p-4 md:p-6 space-y-5">
-      <h2 className="text-lg font-bold text-gray-800">申请提现</h2>
+    <div className="space-y-5">
+      {/* 页头 */}
+      <PageHeader
+        breadcrumb={[{ label: '个人中心', href: '/profile' }, { label: '财务中心', href: '/profile/finance/withdraw' }, { label: '申请提现' }]}
+        title="申请提现"
+        description="提现申请提交后由平台审核，审核通过后将打款至收款账户"
+      />
 
-      {/* 余额卡片 */}
-      <div className="bg-gradient-to-r from-[#1890FF] to-[#00D4FF] rounded-2xl p-5 text-white shadow-sm">
-        <p className="text-sm text-white/80">可用余额</p>
-        <p className="text-3xl font-bold mt-1 tabular-nums">¥{user?.balance ? Number(user.balance).toFixed(2) : '0.00'}</p>
-      </div>
+      {/* 余额卡 */}
+      <section className="dq-card p-5 md:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="flex items-center gap-1.5 text-[13px] text-[var(--ink-3)]">
+              <WalletIcon className="w-4 h-4 text-[var(--brand)]" />
+              可用余额
+            </span>
+            <p className="mt-2 text-[32px] font-semibold leading-none tabular-nums text-[var(--brand)]">
+              ¥{user?.balance ? Number(user.balance).toFixed(2) : '0.00'}
+            </p>
+          </div>
+          <Link href="/profile/finance/transactions" className="dq-btn dq-btn-outline dq-btn-sm self-start sm:self-auto">
+            资金明细
+          </Link>
+        </div>
+      </section>
 
-      {user?.verifyStatus !== "verified" ? (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-center">
-          <p className="text-yellow-700 text-sm">请先完成实名认证后再申请提现</p>
-          <a href="/profile/settings/verify" className="text-[#1890FF] text-sm mt-2 inline-block">去认证 →</a>
+      {!verified ? (
+        <div className="flex flex-col gap-3 rounded-[12px] border border-[#FFB020]/30 bg-[#FFB020]/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2 text-[13px] text-[var(--ink-2)]">
+            <AlertIcon className="h-4 w-4 shrink-0 text-[#C77700]" />
+            请先完成实名认证后再申请提现
+          </p>
+          <Link href="/profile/settings/verify" className="dq-btn dq-btn-primary dq-btn-sm self-start sm:self-auto">
+            去认证
+            <ChevronRightIcon className="w-4 h-4" />
+          </Link>
         </div>
       ) : !user?.bankBound ? (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-center">
-          <p className="text-yellow-700 text-sm">请先绑定收款账号后再申请提现</p>
-          <a href="/profile/settings/bank" className="text-[#1890FF] text-sm mt-2 inline-block">去绑定 →</a>
+        <div className="flex flex-col gap-3 rounded-[12px] border border-[#FFB020]/30 bg-[#FFB020]/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2 text-[13px] text-[var(--ink-2)]">
+            <AlertIcon className="h-4 w-4 shrink-0 text-[#C77700]" />
+            请先绑定收款账号后再申请提现
+          </p>
+          <Link href="/profile/settings/bank" className="dq-btn dq-btn-primary dq-btn-sm self-start sm:self-auto">
+            去绑定
+            <ChevronRightIcon className="w-4 h-4" />
+          </Link>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl p-5 space-y-4 shadow-sm">
-          <div>
-            <label className="block text-sm text-gray-600 mb-1">提现金额</label>
-            <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="请输入提现金额"
-              className="w-full px-4 py-3 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-[#1890FF]" />
-          </div>
-
-          {/* 手续费与预计到账实时计算 */}
-          {numAmount > 0 && (
-            <div className="bg-gray-50 rounded-lg p-3 space-y-1">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-500">提现平台手续费（{feeRate}%）</span>
-                <span className="text-[#FE2C55] font-medium tabular-nums">-¥{fee.toFixed(2)}</span>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {/* 提现表单 */}
+          <div className="dq-card p-5 md:p-6">
+            <h2 className="dq-card-title">提现信息</h2>
+            <div className="mt-4 space-y-4">
+              <div>
+                <label htmlFor="withdraw-amount" className="dq-label">提现金额</label>
+                <div className="relative mt-1.5">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--ink-3)]">¥</span>
+                  <input
+                    id="withdraw-amount"
+                    type="number"
+                    value={amount}
+                    onChange={e => setAmount(e.target.value)}
+                    placeholder="请输入提现金额"
+                    style={{ paddingLeft: '2rem' }}
+                    className="dq-input tabular-nums"
+                  />
+                </div>
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-500">预计到账</span>
-                <span className="text-[#1890FF] font-bold text-base tabular-nums">¥{actualAmount.toFixed(2)}</span>
-              </div>
-              <p className="text-xs text-gray-400 pt-1 border-t border-gray-100">提现收取 {feeRate}% 平台手续费，从提现金额中扣除</p>
-            </div>
-          )}
 
-          <div>
-            <label className="block text-sm text-gray-600 mb-1">支付密码</label>
-            <input type="password" value={payPassword} onChange={e => setPayPassword(e.target.value)} placeholder="请输入支付密码"
-              className="w-full px-4 py-3 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-[#1890FF]" />
-          </div>
-
-          <div className="bg-gray-50 rounded-lg p-3">
-            <p className="text-xs text-gray-500">提现到：<span className="text-gray-700">{user.bankName} ({user.bankCardNumber?.slice(-4)})</span></p>
-          </div>
-
-          <button onClick={() => setShowConfirm(true)} disabled={loading}
-            className="w-full py-3 bg-gradient-to-r from-[#1890FF] to-[#00D4FF] text-white rounded-lg font-medium disabled:opacity-50">
-            {loading ? '提交中...' : '确认提现'}
-          </button>
-
-          {/* 确认弹窗 */}
-          {showConfirm && (
-            <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowConfirm(false)}>
-              <div className="bg-white rounded-2xl w-full max-w-sm p-5" onClick={e => e.stopPropagation()}>
-                <h3 className="font-bold text-gray-800 text-base text-center">确认提现</h3>
-                <div className="mt-4 space-y-2">
-                  <div className="flex justify-between text-sm"><span className="text-gray-500">提现金额</span><span className="font-medium tabular-nums">¥{numAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between text-sm"><span className="text-gray-500">平台手续费（{feeRate}%）</span><span className="text-[#FE2C55] font-medium tabular-nums">-¥{fee.toFixed(2)}</span></div>
-                  <div className="flex justify-between text-sm border-t border-gray-100 pt-2">
-                    <span className="text-gray-500">预计到账</span>
-                    <span className="text-[#1890FF] font-bold tabular-nums">¥{actualAmount.toFixed(2)}</span>
+              {numAmount > 0 && (
+                <div className="rounded-[10px] border border-[var(--hairline)] bg-[var(--surface-2)] p-4">
+                  <div className="flex items-center justify-between text-[13px]">
+                    <span className="text-[var(--ink-3)]">提现平台手续费（{feeRate}%）</span>
+                    <span className="font-medium tabular-nums text-[var(--price)]">-¥{fee.toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-sm"><span className="text-gray-500">收款账户</span><span className="text-gray-700">{user.bankName}（尾号{user.bankCardNumber?.slice(-4)}）</span></div>
+                  <div className="mt-2 flex items-center justify-between border-t border-[var(--hairline)] pt-2 text-[13px]">
+                    <span className="text-[var(--ink-3)]">预计到账</span>
+                    <span className="text-base font-semibold tabular-nums text-[var(--brand)]">¥{actualAmount.toFixed(2)}</span>
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--ink-4)]">提现收取 {feeRate}% 平台手续费，从提现金额中扣除</p>
                 </div>
-                <div className="flex gap-3 mt-5">
-                  <button onClick={() => setShowConfirm(false)} className="flex-1 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-600">取消</button>
-                  <button onClick={handleSubmit} disabled={loading} className="flex-1 py-2.5 bg-gradient-to-r from-[#1890FF] to-[#00D4FF] text-white rounded-lg text-sm font-medium disabled:opacity-50">
-                    {loading ? '提交中...' : '确认提交'}
-                  </button>
-                </div>
+              )}
+
+              <div>
+                <label htmlFor="withdraw-pay-password" className="dq-label">支付密码</label>
+                <input
+                  id="withdraw-pay-password"
+                  type="password"
+                  value={payPassword}
+                  onChange={e => setPayPassword(e.target.value)}
+                  placeholder="请输入支付密码"
+                  className="dq-input mt-1.5"
+                />
               </div>
+
+              <div className="rounded-[10px] border border-[var(--hairline)] bg-[var(--surface-2)] px-4 py-3 text-[13px] text-[var(--ink-3)]">
+                提现到：
+                <span className="ml-1 font-medium text-[var(--ink-2)]">
+                  {user?.bankName}（尾号{user?.bankCardNumber?.slice(-4)}）
+                </span>
+              </div>
+
+              <button onClick={() => setShowConfirm(true)} disabled={loading} className="dq-btn dq-btn-primary dq-btn-lg w-full">
+                {loading ? '提交中...' : '确认提现'}
+              </button>
             </div>
-          )}
+          </div>
+
+          {/* 说明 */}
+          <aside className="dq-card h-fit p-5">
+            <h2 className="dq-card-title">提现说明</h2>
+            <ul className="mt-3 space-y-2.5 text-[13px] leading-relaxed text-[var(--ink-3)]">
+              <li className="flex gap-2"><span className="text-[var(--brand)]">·</span>提现需完成实名认证并已绑定收款账户</li>
+              <li className="flex gap-2"><span className="text-[var(--brand)]">·</span>平台按提现金额的 {feeRate}% 收取手续费</li>
+              <li className="flex gap-2"><span className="text-[var(--brand)]">·</span>提交后由平台审核，审核结果可在提现记录中查看</li>
+              <li className="flex gap-2"><span className="text-[var(--brand)]">·</span>如提现被拒绝，金额将退回账户余额</li>
+            </ul>
+          </aside>
         </div>
       )}
 
-      {/* 提现记录明细 */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="text-base font-bold text-gray-800">提现记录</h3>
-          <a href="/profile/finance/withdrawals" className="text-xs text-[#1890FF]">查看全部 →</a>
+      {/* 确认弹窗 */}
+      {showConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(22,24,35,0.5)] p-4" onClick={() => setShowConfirm(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-6" onClick={e => e.stopPropagation()}>
+            <h3 className="text-base font-semibold text-[var(--ink)]">确认提现</h3>
+            <div className="mt-4 space-y-2.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--surface-2)] p-4">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[var(--ink-3)]">提现金额</span>
+                <span className="font-medium tabular-nums text-[var(--ink)]">¥{numAmount.toFixed(2)}</span>
+              </div>
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[var(--ink-3)]">平台手续费（{feeRate}%）</span>
+                <span className="font-medium tabular-nums text-[var(--price)]">-¥{fee.toFixed(2)}</span>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--hairline)] pt-2.5 text-[13px]">
+                <span className="text-[var(--ink-3)]">预计到账</span>
+                <span className="font-semibold tabular-nums text-[var(--brand)]">¥{actualAmount.toFixed(2)}</span>
+              </div>
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[var(--ink-3)]">收款账户</span>
+                <span className="text-[var(--ink-2)]">{user?.bankName}（尾号{user?.bankCardNumber?.slice(-4)}）</span>
+              </div>
+            </div>
+            <div className="mt-5 flex gap-3">
+              <button onClick={() => setShowConfirm(false)} className="dq-btn dq-btn-outline flex-1">取消</button>
+              <button onClick={handleSubmit} disabled={loading} className="dq-btn dq-btn-primary flex-1">
+                {loading ? '提交中...' : '确认提交'}
+              </button>
+            </div>
+          </div>
         </div>
+      )}
+
+      {/* 提现记录 */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="dq-card-title">提现记录</h2>
+          <Link href="/profile/finance/withdrawals" className="flex items-center gap-0.5 text-xs text-[var(--brand)] hover:underline">
+            查看全部
+            <ChevronRightIcon className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
         {recordsLoading ? (
-          <div className="text-center py-8 text-gray-400 text-sm">加载中...</div>
+          <div className="dq-card px-6 py-10 text-center text-[13px] text-[var(--ink-3)]">加载中...</div>
         ) : records.length === 0 ? (
-          <div className="bg-white rounded-xl p-6 text-center text-gray-400 text-sm shadow-sm">暂无提现记录</div>
+          <div className="dq-card px-6 py-12 text-center">
+            <FileTextIcon className="mx-auto mb-3 h-10 w-10 text-[var(--ink-4)]" />
+            <p className="text-[13px] text-[var(--ink-3)]">暂无提现记录</p>
+          </div>
         ) : (
-          <div className="bg-white rounded-xl shadow-sm divide-y divide-gray-50">
-            {records.slice(0, 5).map(w => {
-              const st = STATUS[w.status] || { label: w.status, badge: 'bg-gray-50 text-gray-500 border-gray-200' };
-              const wFee = w.fee || '0.00';
-              const actual = w.actual_amount != null && w.actual_amount !== '' ? w.actual_amount : (parseFloat(w.amount) - parseFloat(wFee)).toFixed(2);
-              return (
-                <div key={w.id} className="p-3.5 flex items-center justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-gray-800 tabular-nums">¥{parseFloat(w.amount).toFixed(2)}</span>
-                      <span className={`text-xs px-2 py-0.5 rounded-full border ${st.badge}`}>{st.label}</span>
+          <div className="dq-card overflow-hidden">
+            <div className="divide-y divide-[#EEF2F7]">
+              {records.slice(0, 5).map(w => {
+                const st = STATUS[w.status] || { label: w.status, badge: 'dq-badge dq-badge-gray' };
+                const wFee = w.fee || '0.00';
+                const actual = w.actual_amount != null && w.actual_amount !== '' ? w.actual_amount : (parseFloat(w.amount) - parseFloat(wFee)).toFixed(2);
+                return (
+                  <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 transition-colors hover:bg-[var(--surface-3)]">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold tabular-nums text-[var(--ink)]">¥{parseFloat(w.amount).toFixed(2)}</span>
+                        <span className={st.badge}>{st.label}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs tabular-nums text-[var(--ink-4)]">
+                        到账 ¥{parseFloat(actual).toFixed(2)}（手续费 ¥{wFee}）· {fmtTime(w.created_at)}
+                      </p>
+                      {w.status === 'rejected' && w.admin_note && (
+                        <p className="mt-1 text-xs text-[var(--price)]">拒绝原因：{w.admin_note}</p>
+                      )}
                     </div>
-                    <p className="text-xs text-gray-400 mt-0.5 tabular-nums">到账 ¥{parseFloat(actual).toFixed(2)}（手续费 ¥{wFee}）· {fmtTime(w.created_at)}</p>
-                    {w.status === 'rejected' && w.admin_note && (
-                      <p className="text-xs text-red-500 mt-1">拒绝原因：{w.admin_note}</p>
-                    )}
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

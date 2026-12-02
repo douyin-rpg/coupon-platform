@@ -10,6 +10,7 @@ import {
   CreditCardIcon, HomeIcon, HeadphoneIcon
 } from '@/components/icons';
 import { useEffect, useState } from 'react';
+import './admin-theme.css';
 
 interface SidebarItem {
   href: string;
@@ -79,9 +80,75 @@ const sidebarGroups: SidebarGroup[] = [
   },
 ];
 
+function SidebarLogo() {
+  return (
+    <Link href="/admin" className="admin-sidebar-logo">
+      <span className="admin-sidebar-mark">惠</span>
+      <span className="min-w-0">
+        <span className="block truncate text-[15px] font-semibold leading-tight text-white">惠抢券</span>
+        <span className="block truncate text-[10px] leading-tight text-white/45">管理后台</span>
+      </span>
+    </Link>
+  );
+}
+
+function SidebarNav({ pathname, unreadSupport }: { pathname: string; unreadSupport: number }) {
+  return (
+    <nav className="flex-1 overflow-y-auto px-3 pb-6 pt-1">
+      {sidebarGroups.map(group => (
+        <div key={group.label}>
+          <div className="admin-sidebar-group-label">{group.label}</div>
+          <div className="space-y-0.5">
+            {group.items.map(item => {
+              const isActive = pathname === item.href;
+              const showSupportBadge =
+                (item.href === '/kefu' || item.href === '/admin/support') && unreadSupport > 0;
+              const itemClass = `admin-nav-item${isActive ? ' admin-nav-item-active' : ''}`;
+              const iconClass = 'h-4 w-4 flex-shrink-0' + (isActive ? ' text-white' : ' text-white/55');
+
+              if (item.external === true) {
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={itemClass}
+                  >
+                    <item.Icon className={iconClass} />
+                    <span className="truncate">{item.label}</span>
+                    <span className="admin-nav-tag">新窗</span>
+                    {showSupportBadge && (
+                      <span className="admin-nav-badge">
+                        {unreadSupport > 99 ? '99+' : unreadSupport}
+                      </span>
+                    )}
+                  </a>
+                );
+              }
+              return (
+                <Link key={item.href} href={item.href} className={itemClass}>
+                  <item.Icon className={iconClass} />
+                  <span className="truncate">{item.label}</span>
+                  {showSupportBadge && (
+                    <span className="admin-nav-badge">
+                      {unreadSupport > 99 ? '99+' : unreadSupport}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [unreadSupport, setUnreadSupport] = useState(0);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // 轮询客服未读会话数（角标）
   useEffect(() => {
@@ -104,100 +171,63 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     };
   }, []);
 
+  // 路由切换关闭移动端抽屉
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
   // Login page doesn't need sidebar
   if (pathname === '/admin') {
     return <>{children}</>;
   }
 
   return (
-    <div className="min-h-screen bg-[#0D1117] flex">
-      {/* Sidebar */}
-      <aside className="w-56 min-h-screen bg-[#0D1117] border-r border-white/5 flex-shrink-0 overflow-y-auto">
-        {/* Logo */}
-        <div className="p-5 border-b border-white/5">
-          <Link href="/admin" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] flex items-center justify-center flex-shrink-0">
-              <span className="text-white text-sm font-bold">惠</span>
-            </div>
-            <div>
-              <span className="text-base font-bold text-white">
-                惠抢券
-              </span>
-              <span className="block text-[10px] text-gray-500 leading-tight">管理后台</span>
-            </div>
-          </Link>
-        </div>
-
-        {/* Navigation */}
-        <nav className="p-3 space-y-1">
-          {sidebarGroups.map(group => (
-            <div key={group.label} className="mb-3">
-              <div className="px-3 py-2 text-[11px] font-medium text-gray-500 tracking-wider">
-                {group.label}
-              </div>
-              <div className="space-y-0.5">
-                {group.items.map(item => {
-                  const isActive = pathname === item.href;
-                  const showSupportBadge =
-                    (item.href === '/kefu' || item.href === '/admin/support') && unreadSupport > 0;
-                  const isExternal = item.external === true;
-                  if (isExternal) {
-                    return (
-                      <a
-                        key={item.href}
-                        href={item.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] transition-all duration-150 ${
-                          isActive
-                            ? 'bg-[#1890FF] text-white font-medium shadow-lg shadow-[#1890FF]/20'
-                            : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
-                        }`}
-                      >
-                        <item.Icon className={`w-4 h-4 ${isActive ? 'text-white' : ''}`} />
-                        {item.label}
-                        <span className="ml-auto text-[9px] text-gray-500 border border-white/10 rounded px-1 py-px">
-                          新窗
-                        </span>
-                        {showSupportBadge && (
-                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FE2C55] text-white text-[10px] font-semibold flex items-center justify-center">
-                            {unreadSupport > 99 ? '99+' : unreadSupport}
-                          </span>
-                        )}
-                      </a>
-                    );
-                  }
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] transition-all duration-150 ${
-                        isActive
-                          ? 'bg-[#1890FF] text-white font-medium shadow-lg shadow-[#1890FF]/20'
-                          : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
-                      }`}
-                    >
-                      <item.Icon className={`w-4 h-4 ${isActive ? 'text-white' : ''}`} />
-                      {item.label}
-                      {showSupportBadge && (
-                        <span className="ml-auto min-w-[18px] h-[18px] px-1 rounded-full bg-[#FE2C55] text-white text-[10px] font-semibold flex items-center justify-center">
-                          {unreadSupport > 99 ? '99+' : unreadSupport}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
+    <div className="admin-scope flex min-h-screen bg-[var(--surface-2)]">
+      {/* Sidebar · 桌面 */}
+      <aside className="admin-sidebar sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col overflow-y-auto lg:flex">
+        <SidebarLogo />
+        <SidebarNav pathname={pathname} unreadSupport={unreadSupport} />
       </aside>
 
+      {/* 侧栏 · 移动端抽屉 */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-[60] lg:hidden">
+          <div
+            className="absolute inset-0 bg-[rgba(22,24,35,0.45)]"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="admin-sidebar absolute left-0 top-0 flex h-full w-[248px] flex-col overflow-y-auto">
+            <SidebarLogo />
+            <SidebarNav pathname={pathname} unreadSupport={unreadSupport} />
+          </aside>
+        </div>
+      )}
+
       {/* Main content */}
-      <main className="flex-1 overflow-y-auto bg-[#F5F7FA]">
-        <AdminNotification />
-        {children}
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* 移动端顶栏 */}
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-[var(--hairline)] bg-white px-4 lg:hidden">
+          <button
+            type="button"
+            aria-label="打开导航"
+            onClick={() => setMobileNavOpen(true)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--hairline)] text-[var(--ink-2)]"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand)] text-[11px] font-semibold text-white">惠</span>
+            <span className="truncate text-[14px] font-semibold text-[var(--ink)]">惠抢券 · 管理后台</span>
+          </span>
+        </header>
+
+        <main className="min-w-0 flex-1 bg-[var(--surface-2)]">
+          <AdminNotification />
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

@@ -1,9 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/auth'
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const admin = await verifyAdminAuth(request);
+    if (!admin) return NextResponse.json({ error: '未授权' }, { status: 401 });
+
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from('articles')
@@ -16,9 +19,9 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const admin = await verifyAdminAuth(request as any);
+    const admin = await verifyAdminAuth(request);
     if (!admin) return NextResponse.json({ error: '未授权' }, { status: 401 });
 
     const body = await request.json();
@@ -39,9 +42,9 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PUT(request: Request) {
+export async function PUT(request: NextRequest) {
   try {
-    const admin = await verifyAdminAuth(request as any);
+    const admin = await verifyAdminAuth(request);
     if (!admin) return NextResponse.json({ error: '未授权' }, { status: 401 });
 
     const body = await request.json();
@@ -72,9 +75,9 @@ export async function PUT(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+export async function DELETE(request: NextRequest) {
   try {
-    const admin = await verifyAdminAuth(request as any);
+    const admin = await verifyAdminAuth(request);
     if (!admin) return NextResponse.json({ error: '未授权' }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
@@ -89,3 +92,4 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: '删除文章失败' }, { status: 500 });
   }
 }
+

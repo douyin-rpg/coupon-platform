@@ -93,94 +93,99 @@ export default function InviteCodesPage() {
   };
 
   if (loading) {
-    return <div className="flex items-center justify-center h-64 text-muted-foreground">加载中...</div>;
+    return <div className="admin-page flex h-64 items-center justify-center text-[13px] text-[var(--ink-4)]">加载中...</div>;
   }
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-foreground">邀请码管理</h1>
-        <button
-          onClick={openCreate}
-          className="flex items-center gap-2 bg-[#1890FF] hover:bg-[#1890FF]/80 text-white px-4 py-2 rounded-lg transition-colors"
-        >
-          <PlusIcon className="w-4 h-4" /> 新增邀请码
-        </button>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">邀请码管理</h1>
+          <p className="admin-page-sub">维护用户首次访问所需的邀请码</p>
+        </div>
+        <div className="admin-page-actions">
+          <button
+            onClick={openCreate}
+            className="dq-btn dq-btn-primary"
+          >
+            <PlusIcon className="h-4 w-4" /> 新增邀请码
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-border overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-muted/50">
-            <tr>
-              <th className="text-left px-4 py-3 text-sm font-medium text-muted-foreground">ID</th>
-              <th className="text-left px-4 py-3 text-sm font-medium text-muted-foreground">邀请码</th>
-              <th className="text-left px-4 py-3 text-sm font-medium text-muted-foreground">描述</th>
-              <th className="text-left px-4 py-3 text-sm font-medium text-muted-foreground">状态</th>
-              <th className="text-left px-4 py-3 text-sm font-medium text-muted-foreground">创建时间</th>
-              <th className="text-left px-4 py-3 text-sm font-medium text-muted-foreground">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {codes.map((c) => (
-              <tr key={c.id} className="border-t border-border hover:bg-muted/30 transition-colors">
-                <td className="px-4 py-3 text-sm">{c.id}</td>
-                <td className="px-4 py-3 text-sm font-mono font-semibold text-[#1890FF]">{c.code}</td>
-                <td className="px-4 py-3 text-sm text-muted-foreground">{c.description || '-'}</td>
-                <td className="px-4 py-3">
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                    c.is_active ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
-                  }`}>
-                    {c.is_active ? '有效' : '已禁用'}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-sm text-muted-foreground">
-                  {new Date(c.created_at).toLocaleDateString('zh-CN')}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => openEdit(c)} className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-[#1890FF]">
-                      <EditIcon className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDelete(c.id)} className="p-1.5 rounded-md hover:bg-red-50 transition-colors text-muted-foreground hover:text-red-500">
-                      <TrashIcon className="w-4 h-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {codes.length === 0 && (
+      <div className="dq-card overflow-hidden">
+        <div className="admin-table-wrap">
+          <table className="w-full min-w-[720px]">
+            <thead>
               <tr>
-                <td colSpan={6} className="text-center py-8 text-muted-foreground">暂无邀请码</td>
+                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">ID</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">邀请码</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">描述</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">状态</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">创建时间</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">操作</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {codes.map((c) => (
+                <tr key={c.id} className="transition-colors">
+                  <td className="px-4 py-3 text-sm">{c.id}</td>
+                  <td className="px-4 py-3 text-sm font-mono font-semibold text-[var(--brand)]">{c.code}</td>
+                  <td className="px-4 py-3 text-sm text-muted-foreground">{c.description || '-'}</td>
+                  <td className="px-4 py-3">
+                    <span className={`dq-badge ${c.is_active ? 'dq-badge-brand' : 'dq-badge-red'}`}>
+                      {c.is_active ? '有效' : '已禁用'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-muted-foreground">
+                    {new Date(c.created_at).toLocaleDateString('zh-CN')}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => openEdit(c)} className="admin-table-action" title="编辑">
+                        <EditIcon className="h-4 w-4" />
+                      </button>
+                      <button onClick={() => handleDelete(c.id)} className="admin-table-action admin-table-action-danger" title="删除">
+                        <TrashIcon className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {codes.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-14 text-center text-[13px] text-[var(--ink-4)]">暂无邀请码</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* 新增/编辑弹窗 */}
       {showDialog && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
-            <h2 className="text-lg font-bold mb-4">{editCode ? '编辑邀请码' : '新增邀请码'}</h2>
-            {error && <div className="mb-3 p-2 bg-red-50 text-red-600 text-sm rounded-lg">{error}</div>}
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(22,24,35,0.45)] p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6">
+            <h2 className="mb-4 text-[17px] font-semibold text-[var(--ink)]">{editCode ? '编辑邀请码' : '新增邀请码'}</h2>
+            {error && <div className="mb-3 rounded-lg bg-[rgba(254,44,85,0.08)] p-2 text-[13px] text-[var(--price)]">{error}</div>}
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">邀请码</label>
+                <label className="mb-1 block text-[13px] font-medium text-[var(--ink-2)]">邀请码</label>
                 <input
                   type="text"
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1890FF]/30 focus:border-[#1890FF]"
+                  className="w-full"
                   placeholder="请输入邀请码"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">描述</label>
+                <label className="mb-1 block text-[13px] font-medium text-[var(--ink-2)]">描述</label>
                 <input
                   type="text"
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1890FF]/30 focus:border-[#1890FF]"
+                  className="w-full"
                   placeholder="可选描述"
                 />
               </div>
@@ -190,14 +195,14 @@ export default function InviteCodesPage() {
                   id="is_active"
                   checked={form.is_active}
                   onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                  className="w-4 h-4 accent-[#1890FF]"
+                  className="h-4 w-4 accent-[var(--brand)]"
                 />
-                <label htmlFor="is_active" className="text-sm">启用</label>
+                <label htmlFor="is_active" className="text-[13px]">启用</label>
               </div>
             </div>
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => { setShowDialog(false); setEditCode(null); }} className="px-4 py-2 border border-border rounded-lg hover:bg-muted transition-colors">取消</button>
-              <button onClick={handleSubmit} disabled={submitting} className="px-4 py-2 bg-[#1890FF] hover:bg-[#1890FF]/80 text-white rounded-lg transition-colors disabled:opacity-50">
+            <div className="mt-6 flex justify-end gap-3">
+              <button onClick={() => { setShowDialog(false); setEditCode(null); }} className="dq-btn dq-btn-outline">取消</button>
+              <button onClick={handleSubmit} disabled={submitting} className="dq-btn dq-btn-primary">
                 {submitting ? '提交中...' : '确定'}
               </button>
             </div>

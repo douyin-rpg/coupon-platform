@@ -39,85 +39,81 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#0A1628] via-[#132742] to-[#F5F7FA] flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Floating orbs */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute w-64 h-64 rounded-full opacity-20 blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(0,212,255,0.4) 0%, rgba(0,212,255,0) 70%)', top: '10%', left: '20%', animation: 'float-orb-1 8s ease-in-out infinite' }} />
-        <div className="absolute w-48 h-48 rounded-full opacity-15 blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(123,97,255,0.4) 0%, rgba(123,97,255,0) 70%)', top: '40%', right: '10%', animation: 'float-orb-2 10s ease-in-out infinite' }} />
-      </div>
+    <div className="flex min-h-screen flex-col bg-[var(--section-grad)]">
+      {/* 顶部导航（官网同款） */}
+      <header className="dq-container flex h-[66px] items-center justify-between">
+        <Link href="/" className="flex items-center">
+          <Image src="/images/logo.png" alt="抖音电商" width={140} height={40} className="h-7 w-auto md:h-8" priority />
+        </Link>
+        <Link href="/register" className="dq-btn dq-btn-outline dq-btn-nav">注册账号</Link>
+      </header>
 
-      <div className="w-full max-w-md relative z-10">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="mx-auto mb-4 flex justify-center">
-            <Image src="/images/logo.png" alt="抖音电商" width={160} height={42} className="h-10 w-auto" priority />
+      <main className="dq-container flex flex-1 items-center justify-center py-10">
+        <div className="w-full max-w-md">
+          <div className="mb-6 text-center">
+            <h1 className="text-2xl font-semibold text-[var(--ink)]">欢迎登录</h1>
+            <p className="mt-1.5 text-[13px] text-[var(--ink-3)]">美好生活，触手可得</p>
           </div>
-          <h1 className="text-2xl font-bold text-white">欢迎登录</h1>
-          <p className="text-sm text-white/60 mt-1">美好生活，触手可得</p>
-        </div>
 
-        {/* Login Form */}
-        <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl p-6">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">用户名</label>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="请输入用户名"
-                required
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF] focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">密码</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="请输入密码"
-                required
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1890FF] focus:border-transparent"
-              />
-            </div>
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-600 text-sm p-3 rounded-xl">
-                {error}
+          <div className="dq-card p-6 md:p-7">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="username" className="dq-label">用户名</label>
+                <input
+                  id="username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="请输入用户名"
+                  autoComplete="username"
+                  required
+                  className="dq-input mt-1.5"
+                />
               </div>
-            )}
+              <div>
+                <label htmlFor="password" className="dq-label">密码</label>
+                <input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="请输入密码"
+                  autoComplete="current-password"
+                  required
+                  className="dq-input mt-1.5"
+                />
+              </div>
 
-            <button
-              type="submit"
-              disabled={loading || !username || !password}
-              className="w-full py-3 bg-gradient-to-r from-[#1890FF] to-[#00D4FF] text-white rounded-xl text-sm font-bold disabled:opacity-50 transition-all active:scale-[0.97] hover:shadow-lg"
-            >
-              {loading ? '登录中...' : '登录'}
-            </button>
-          </form>
+              {error && (
+                <div className="rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2.5 text-[13px] text-[var(--price)]">
+                  {error}
+                </div>
+              )}
 
-          <div className="mt-4 text-center">
-            <span className="text-sm text-gray-500">还没有账号？</span>
-            <Link href="/register" className="text-sm text-[#1890FF] font-medium ml-1">立即注册</Link>
+              <button
+                type="submit"
+                disabled={loading || !username || !password}
+                className="dq-btn dq-btn-primary dq-btn-lg w-full"
+              >
+                {loading ? '登录中...' : '登录'}
+              </button>
+            </form>
+
+            <div className="mt-5 flex items-center justify-between border-t border-[var(--hairline)] pt-4 text-[13px]">
+              <span className="text-[var(--ink-3)]">
+                还没有账号？
+                <Link href="/register" className="ml-1 font-medium text-[var(--brand)] hover:underline">立即注册</Link>
+              </span>
+              <a href={customerServiceUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">
+                <HeadphoneIcon className="h-4 w-4" />
+                在线客服
+              </a>
+            </div>
           </div>
 
-          <div className="mt-3 text-center">
-            <a href={customerServiceUrl} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-[#1890FF]/70 hover:text-[#1890FF] transition-colors">
-              <HeadphoneIcon className="w-4 h-4" />
-              在线客服
-            </a>
-          </div>
+          <p className="mt-6 text-center text-xs text-[var(--ink-4)]">抖音电商优惠券抢购平台</p>
         </div>
-
-        {/* Bottom text */}
-        <p className="text-center text-xs text-white/40 mt-6">
-          抖音电商优惠券抢购平台
-        </p>
-      </div>
+      </main>
     </div>
   );
 }

@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
@@ -128,51 +126,52 @@ export default function AdminSessionsPage() {
   };
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">场次管理</h1>
-        <Button className="bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={() => { setName(''); setStartTime(''); setEndTime(''); setAddOpen(true); }}>
-          新增场次
-        </Button>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">场次管理</h1>
+          <p className="admin-page-sub">配置抢券场次的名称、时间段与启用状态</p>
+        </div>
+        <div className="admin-page-actions">
+          <button className="dq-btn dq-btn-primary" onClick={() => { setName(''); setStartTime(''); setEndTime(''); setAddOpen(true); }}>
+            新增场次
+          </button>
+        </div>
       </div>
 
       {message && (
-        <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+        <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
           {message.text}
         </div>
       )}
 
       <div className="space-y-3">
         {sessions.length === 0 ? (
-          <Card className="border-0 shadow-sm"><CardContent className="py-12 text-center text-gray-400">暂无场次，请点击新增</CardContent></Card>
+          <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无场次，请点击新增</div>
         ) : (
           sessions.map((s) => (
-            <Card key={s.id} className="border-0 shadow-sm">
-              <CardContent className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div>
-                    <h3 className="font-medium">{s.name}</h3>
-                    <p className="text-sm text-gray-500">{s.start_time} - {s.end_time}</p>
-                  </div>
-                  <Badge className={s.is_active ? 'bg-green-500 text-white' : 'bg-gray-400 text-white'}>
-                    {s.is_active ? '已启用' : '已禁用'}
-                  </Badge>
+            <div key={s.id} className="dq-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
+                <div className="min-w-0">
+                  <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{s.name}</h3>
+                  <p className="mt-1 text-[12.5px] text-[var(--ink-3)]">{s.start_time} - {s.end_time}</p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <Switch checked={s.is_active} onCheckedChange={() => handleToggleActive(s)} />
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => {
-                    setEditSession(s);
-                    setName(s.name);
-                    setStartTime(s.start_time);
-                    setEndTime(s.end_time);
-                    setEditOpen(true);
-                  }}>编辑</Button>
-                  <Button variant="outline" size="sm" className="text-red-600 hover:text-red-700" onClick={() => handleDelete(s.id)}>删除</Button>
-                </div>
-              </CardContent>
-            </Card>
+                <Badge className={s.is_active ? 'dq-badge dq-badge-brand' : 'dq-badge dq-badge-gray'}>
+                  {s.is_active ? '已启用' : '已禁用'}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0 sm:gap-3">
+                <Switch checked={s.is_active} onCheckedChange={() => handleToggleActive(s)} />
+                <button className="dq-btn dq-btn-sm dq-btn-outline" onClick={() => {
+                  setEditSession(s);
+                  setName(s.name);
+                  setStartTime(s.start_time);
+                  setEndTime(s.end_time);
+                  setEditOpen(true);
+                }}>编辑</button>
+                <button className="dq-btn dq-btn-sm dq-btn-danger" onClick={() => handleDelete(s.id)}>删除</button>
+              </div>
+            </div>
           ))
         )}
       </div>
@@ -199,9 +198,9 @@ export default function AdminSessionsPage() {
                 <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
               </div>
             </div>
-            <Button className="w-full bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={handleAdd} disabled={loading || !name || !startTime || !endTime}>
+            <button className="dq-btn dq-btn-primary w-full" onClick={handleAdd} disabled={loading || !name || !startTime || !endTime}>
               {loading ? '创建中...' : '创建场次'}
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>
@@ -228,9 +227,9 @@ export default function AdminSessionsPage() {
                 <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
               </div>
             </div>
-            <Button className="w-full bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={handleEdit} disabled={loading}>
+            <button className="dq-btn dq-btn-primary w-full" onClick={handleEdit} disabled={loading}>
               {loading ? '保存中...' : '保存修改'}
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>

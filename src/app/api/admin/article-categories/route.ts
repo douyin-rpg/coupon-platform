@@ -1,9 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/auth'
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const admin = await verifyAdminAuth(request);
+    if (!admin) return NextResponse.json({ error: '未授权' }, { status: 401 });
+
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from('article_categories')
@@ -16,9 +19,9 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const admin = await verifyAdminAuth(request as any);
+    const admin = await verifyAdminAuth(request);
     if (!admin) return NextResponse.json({ error: '未授权' }, { status: 401 });
 
     const body = await request.json();
@@ -37,3 +40,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: '创建分类失败' }, { status: 500 });
   }
 }
+

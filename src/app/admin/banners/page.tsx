@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 
@@ -92,50 +90,52 @@ export default function AdminBannersPage() {
   };
 
   return (
-    <div className="p-6 md:p-8">
-
-              <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold">轮播图管理</h1>
-          <Button className="bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={() => { setImageUrl(''); setLinkUrl(''); setTitle(''); setSortOrder('0'); setAddOpen(true); }}>
+    <div className="admin-page">
+      <div className="admin-page-head">
+        <div>
+          <h1 className="admin-page-title">轮播图管理</h1>
+          <p className="admin-page-sub">维护首页轮播图、跳转链接与展示顺序</p>
+        </div>
+        <div className="admin-page-actions">
+          <button className="dq-btn dq-btn-primary" onClick={() => { setImageUrl(''); setLinkUrl(''); setTitle(''); setSortOrder('0'); setAddOpen(true); }}>
             新增轮播图
-          </Button>
+          </button>
         </div>
+      </div>
 
-        {message && (
-          <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-            {message.text}
-          </div>
-        )}
+      {message && (
+        <div className={`mb-4 rounded-lg px-3 py-2.5 text-[13px] ${message.type === 'success' ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'bg-[rgba(254,44,85,0.08)] text-[var(--price)]'}`}>
+          {message.text}
+        </div>
+      )}
 
-        <div className="space-y-4">
-          {banners.map((banner) => (
-            <Card key={banner.id} className="border-0 shadow-sm overflow-hidden">
-              <CardContent className="p-0">
-                <div className="flex">
-                  <div className="w-64 h-32 bg-gray-100 flex-shrink-0">
-                    <img src={banner.image_url} alt={banner.title || '轮播图'} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="flex-1 p-4 flex items-center justify-between">
-                    <div>
-                      <h3 className="font-medium">{banner.title || '无标题'}</h3>
-                      <p className="text-sm text-gray-500 mt-1">
-                        排序：{banner.sort_order} · 
-                        链接：{banner.link_url || '无'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Switch checked={banner.is_active} onCheckedChange={() => handleToggleActive(banner)} />
-                      <Button variant="outline" size="sm" className="text-red-600" onClick={() => handleDelete(banner.id)}>删除</Button>
-                    </div>
-                  </div>
+      <div className="space-y-4">
+        {banners.map((banner) => (
+          <div key={banner.id} className="dq-card overflow-hidden">
+            <div className="flex flex-col sm:flex-row">
+              <div className="h-40 w-full flex-shrink-0 bg-[var(--surface-2)] sm:h-32 sm:w-64">
+                <img src={banner.image_url} alt={banner.title || '轮播图'} className="h-full w-full object-cover" />
+              </div>
+              <div className="flex flex-1 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{banner.title || '无标题'}</h3>
+                  <p className="mt-1 break-all text-[12.5px] text-[var(--ink-3)]">
+                    排序：{banner.sort_order} ·
+                    链接：{banner.link_url || '无'}
+                  </p>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-          {banners.length === 0 && (
-            <Card className="border-0 shadow-sm"><CardContent className="py-12 text-center text-gray-400">暂无轮播图</CardContent></Card>
-          )}
-        </div>
+                <div className="flex flex-shrink-0 items-center gap-3">
+                  <Switch checked={banner.is_active} onCheckedChange={() => handleToggleActive(banner)} />
+                  <button className="dq-btn dq-btn-sm dq-btn-danger" onClick={() => handleDelete(banner.id)}>删除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+        {banners.length === 0 && (
+          <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无轮播图</div>
+        )}
+      </div>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -160,9 +160,9 @@ export default function AdminBannersPage() {
               <Label>排序</Label>
               <Input type="number" placeholder="0" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
             </div>
-            <Button className="w-full bg-[#1890FF] hover:bg-[#1890FF]/80 text-white" onClick={handleAdd} disabled={loading || !imageUrl}>
+            <button className="dq-btn dq-btn-primary w-full" onClick={handleAdd} disabled={loading || !imageUrl}>
               {loading ? '创建中...' : '创建轮播图'}
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>
