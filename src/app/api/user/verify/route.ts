@@ -56,18 +56,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "身份证号码格式不正确" }, { status: 400 });
   }
 
-  // 检查身份证是否已被使用
-  const { data: existingUser } = await supabase
-    .from("users")
-    .select("id")
-    .eq("id_card", id_card)
-    .neq("id", userId)
-    .single();
-
-  if (existingUser) {
-    return NextResponse.json({ error: "该身份证号已被其他用户使用" }, { status: 400 });
-  }
-
   const { error } = await supabase
     .from("users")
     .update({
