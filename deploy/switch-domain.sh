@@ -47,7 +47,7 @@ chown -R www-data:www-data /var/cache/nginx 2>/dev/null || true
 cat > /etc/nginx/conf.d/huiqiang-cache.conf <<'CACHEEOF'
 proxy_cache_path /var/cache/nginx/supabase levels=1:2 keys_zone=supabase_img:20m max_size=2g inactive=7d use_temp_path=off;
 CACHEEOF
-sed -e "s|\\${DOMAIN}|$NEW_DOMAIN|g" -e "s|\\${SUPABASE_HOST}|$SUPABASE_HOST|g" "$NGINX_TEMPLATE" > "$NGINX_CONF"
+sed -e "s|\${DOMAIN}|$NEW_DOMAIN|g" -e "s|\${SUPABASE_HOST}|$SUPABASE_HOST|g" "$NGINX_TEMPLATE" > "$NGINX_CONF"
 # 同时支持 www
 sed -i "s|server_name $NEW_DOMAIN;|server_name $NEW_DOMAIN www.$NEW_DOMAIN;|" "$NGINX_CONF"
 ln -sf "$NGINX_CONF" /etc/nginx/sites-enabled/huiqiang.conf
