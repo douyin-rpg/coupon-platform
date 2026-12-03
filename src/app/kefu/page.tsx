@@ -874,7 +874,7 @@ export default function KefuWorkbenchPage() {
   }, {});
 
   return (
-    <div className="flex flex-col h-screen bg-[#0F1724] overflow-hidden select-none">
+    <div className="flex flex-col h-[100dvh] bg-[#0F1724] overflow-hidden select-none">
       {/* ═══ 顶栏：客服状态 + 工作设置 + 提示音 ═══ */}
       <header className="h-14 flex-shrink-0 flex items-center justify-between px-4 bg-gradient-to-r from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-b border-white/10">
         <div className="flex items-center gap-3">

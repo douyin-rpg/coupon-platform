@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/contexts/auth-context';
 import IntroAnimation from '@/components/intro-animation';
@@ -7,6 +7,15 @@ import { InviteGuard } from '@/components/invite-guard';
 export const metadata: Metadata = {
   title: '惠抢券 - 优惠券抢购平台',
   description: '限时抢购优惠券，快速回兑',
+};
+
+// 移动端禁止页面缩放（避免输入框聚焦时自动放大）
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({

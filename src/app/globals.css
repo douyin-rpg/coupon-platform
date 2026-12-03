@@ -717,12 +717,16 @@ body {
   .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
   .scrollbar-hide::-webkit-scrollbar { display: none; }
 
-
-
-
-
-
-
-
-
-
+/* 移动端输入框统一 16px：避免 iOS/Android 聚焦输入框时自动放大页面 */
+html {
+  -webkit-text-size-adjust: 100%;
+}
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea,
+  .dq-input,
+  .dq-input-sm {
+    font-size: 16px !important;
+  }
+}

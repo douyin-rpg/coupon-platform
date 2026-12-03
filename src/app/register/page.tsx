@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { HeadphoneIcon, CheckCircleIcon } from '@/components/icons';
@@ -15,14 +15,7 @@ export default function RegisterPage() {
   const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [customerServiceUrl, setCustomerServiceUrl] = useState('/');
   const [showSuccess, setShowSuccess] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/settings').then(r => r.json()).then(d => {
-      if (d.settings?.customer_service_url) setCustomerServiceUrl(d.settings.customer_service_url);
-    }).catch(() => {});
-  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,10 +133,10 @@ export default function RegisterPage() {
                   已有账号？
                   <Link href="/login" className="ml-1 font-medium text-[var(--brand)] hover:underline">去登录</Link>
                 </span>
-                <a href={customerServiceUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">
+                <Link href="/support" className="flex items-center gap-1 text-[var(--ink-3)] transition-colors hover:text-[var(--brand)]">
                   <HeadphoneIcon className="h-4 w-4" />
                   在线客服
-                </a>
+                </Link>
               </div>
             </form>
           </div>

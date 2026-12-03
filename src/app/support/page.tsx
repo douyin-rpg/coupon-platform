@@ -621,7 +621,7 @@ export default function SupportPage() {
         : 'bg-green-400';
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] flex flex-col">
+    <div className="min-h-[100dvh] bg-[#F5F7FA] flex flex-col">
       {/* Header - 抖音风格 */}
       <header className="bg-gradient-to-r from-[#060E1A] via-[#0A1A30] to-[#060E1A] text-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
