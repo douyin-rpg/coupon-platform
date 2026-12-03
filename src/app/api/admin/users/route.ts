@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { verifyAdminAuth } from "@/lib/auth";
+import { resolvePrivateUrl } from "@/lib/private-storage";
 
 // 获取所有用户列表
 export async function GET(request: NextRequest) {
@@ -44,7 +45,21 @@ export async function GET(request: NextRequest) {
 			};
 		});
 
-		return NextResponse.json({ users: safeUsers, total: count || 0, page, pageSize, sort, order });
+		// 身份证照片：数据库里存的是私有 bucket key，这里换成临时签名 URL（12 小时）
+		const usersWithIdCardUrls = await Promise.all(
+			safeUsers.map(async (u) => {
+				const raw = u as Record<string, unknown>;
+				const frontKey = typeof raw.id_card_front === "string" ? raw.id_card_front : "";
+				const backKey = typeof raw.id_card_back === "string" ? raw.id_card_back : "";
+				return {
+					...u,
+					id_card_front_url: frontKey ? await resolvePrivateUrl(frontKey, 12 * 60 * 60) : null,
+					id_card_back_url: backKey ? await resolvePrivateUrl(backKey, 12 * 60 * 60) : null,
+				};
+			}),
+		);
+
+		return NextResponse.json({ users: usersWithIdCardUrls, total: count || 0, page, pageSize, sort, order });
 	} catch (error: unknown) {
 		const message = error instanceof Error ? error.message : "获取用户列表失败";
 		return NextResponse.json({ error: message }, { status: 500 });

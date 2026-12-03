@@ -32,8 +32,8 @@ export async function GET(request: NextRequest) {
   // 身份证照片：私有 bucket → 短期签名 URL（不把原始 key 暴露给前端）
   const usersWithUrls = await Promise.all(
     (users || []).map(async (user: Record<string, unknown>) => {
-      const frontUrl = user.id_card_front ? await resolvePrivateUrl(user.id_card_front as string) : null;
-      const backUrl = user.id_card_back ? await resolvePrivateUrl(user.id_card_back as string) : null;
+      const frontUrl = user.id_card_front ? await resolvePrivateUrl(user.id_card_front as string, 12 * 60 * 60) : null;
+      const backUrl = user.id_card_back ? await resolvePrivateUrl(user.id_card_back as string, 12 * 60 * 60) : null;
       const { id_card_front: _front, id_card_back: _back, ...rest } = user;
       void _front;
       void _back;
