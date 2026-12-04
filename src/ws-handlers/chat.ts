@@ -12,7 +12,6 @@ import {
   listMessages,
   listMessagesAfter,
   getSupportSettings,
-  maybeAutoReply,
   checkRateLimit,
   updateSupportSettings,
   type ChatConversation,
@@ -283,26 +282,7 @@ export function setupChatHandler(wss: WebSocketServer) {
           return;
         }
         const sent = await sendToUser(ws, userId, content, p.msgType || 'text', p.imageUrl, p.clientMsgId);
-        if (sent) {
-          try {
-            const autoReply = await maybeAutoReply(sent.conversation.id, content);
-            if (autoReply) {
-              const latest = await getConversationById(sent.conversation.id);
-              const messages = await listMessagesAfter(sent.conversation.id, autoReply.created_at);
-              pushToUser(userId, {
-                type: 'chat:message',
-                payload: { conversation: latest || sent.conversation, message: autoReply },
-              });
-              pushToAdmin({
-                type: 'chat:message',
-                payload: { conversation: latest || sent.conversation, message: autoReply },
-              });
-              void messages;
-            }
-          } catch {
-            // 自动回复失败不影响正常消息
-          }
-        }
+        void sent;
       }
       if (msg.type === 'chat:read') {
         const p = (msg.payload || {}) as { conversationId?: string };

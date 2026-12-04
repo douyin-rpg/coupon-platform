@@ -922,7 +922,7 @@ export default function KefuWorkbenchPage() {
   }, {});
 
   return (
-    <div className="flex flex-col h-[100dvh] bg-[#0F1724] overflow-hidden select-none">
+    <div className="flex flex-col h-[100dvh] bg-[#0F1724] overflow-hidden">
       {/* ═══ 顶栏：客服状态 + 工作设置 + 提示音 ═══ */}
       <header className="h-14 flex-shrink-0 flex items-center justify-between px-4 bg-gradient-to-r from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-b border-white/10">
         <div className="flex items-center gap-3">
@@ -1411,14 +1411,15 @@ export default function KefuWorkbenchPage() {
               </div>
               <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/60">
                 <div className="flex items-center gap-2">
-                  <input
+                  <textarea
                     value={newReplyContent}
                     onChange={e => setNewReplyContent(e.target.value)}
                     onKeyDown={e => {
-                      if (e.key === 'Enter') addQuickReply();
+                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addQuickReply();
                     }}
-                    placeholder="录入新话术，回车保存"
-                    className="flex-1 text-xs bg-white border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-[#1890FF]"
+                    rows={4}
+                    placeholder="输入话术内容，Ctrl+Enter 保存"
+                    className="flex-1 text-[13px] leading-6 bg-white border border-gray-200 rounded-lg px-3 py-2 outline-none resize-y min-h-[96px] focus:border-[#1890FF]"
                   />
                   <button
                     onClick={addQuickReply}
@@ -1931,17 +1932,22 @@ export default function KefuWorkbenchPage() {
                   </button>
                   <textarea
                     value={input}
-                    onChange={e => setInput(e.target.value)}
+                    onChange={e => {
+                      setInput(e.target.value);
+                      const el = e.currentTarget;
+                      el.style.height = 'auto';
+                      el.style.height = Math.min(el.scrollHeight, 220) + 'px';
+                    }}
                     onKeyDown={e => {
                       if (e.key === 'Enter' && !e.shiftKey) {
                         e.preventDefault();
                         handleSend();
                       }
                     }}
-                    rows={1}
-                    placeholder={activeId ? '输入消息，Enter 发送，Shift+Enter 换行' : '请先选择会话'}
+                    rows={3}
+                    placeholder={activeId ? '输入消息（Enter 发送，Shift+Enter 换行）' : '请先选择会话'}
                     disabled={!activeId}
-                    className="flex-1 bg-gray-50 border border-gray-100 rounded-xl px-4 py-2.5 text-[13px] outline-none resize-none focus:border-[#1890FF]/40 focus:bg-white min-h-[40px] max-h-28 transition-colors disabled:opacity-50"
+                    className="flex-1 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-[14px] leading-6 outline-none resize-y focus:border-[#1890FF]/40 focus:bg-white min-h-[84px] max-h-[220px] transition-colors disabled:opacity-50"
                   />
                   <button
                     onClick={handleSend}

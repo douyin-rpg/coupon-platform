@@ -9,7 +9,6 @@ import {
   listMessagesAfter,
   listMessagesBefore,
   getUnreadTotal,
-  maybeAutoReply,
   checkRateLimit,
   containsBlockedWords,
   isValidImageUrl,
@@ -127,25 +126,6 @@ export async function POST(request: NextRequest) {
     }
     void broadcastChatSignal({ audience: 'admin', type: 'message', conversationId: conversation.id, userId });
 
-    // 常见问题自动回复（机器人）
-    let autoReply = null;
-    try {
-      autoReply = await maybeAutoReply(conversation.id, content);
-      if (autoReply) {
-        const latestConversation = await getOrCreateConversation(userId, { ip, ua });
-        if (latestConversation) {
-          notifyUserChatUpdate(userId, {
-            type: 'chat:message',
-            payload: { conversation: latestConversation, message: autoReply },
-          });
-          void broadcastChatSignal({ audience: `user:${userId}`, type: 'message', conversationId: conversation.id });
-          void broadcastChatSignal({ audience: 'admin', type: 'message', conversationId: conversation.id });
-        }
-      }
-    } catch {
-      // 自动回复失败不影响用户消息
-    }
-
     const responseMessage =
       message.msg_type === 'image'
         ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
@@ -154,7 +134,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       message: responseMessage,
       conversation: updated || conversation,
-      autoReply,
     });
   } catch {
     return NextResponse.json({ error: '发送失败' }, { status: 500 });
