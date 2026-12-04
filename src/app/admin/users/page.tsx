@@ -49,6 +49,11 @@ export default function AdminUsersPage() {
   const [redPacketOpen, setRedPacketOpen] = useState(false);
   const [redPacketAmount, setRedPacketAmount] = useState('');
   const [redPacketNote, setRedPacketNote] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteUser, setDeleteUser] = useState<User | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const pageSize = 50;
   const USER_SORTS = [
@@ -79,6 +84,38 @@ export default function AdminUsersPage() {
   }, [page, sortKey]);
 
   useEffect(() => { refreshUsers(); }, [refreshUsers]);
+
+  const handleDeleteUser = async () => {
+    if (!deleteUser) return;
+    if (deleteConfirm.trim() !== deleteUser.username) {
+      setDeleteError('请输入正确的用户名');
+      return;
+    }
+    setDeleteLoading(true);
+    setDeleteError('');
+    try {
+      const res = await fetch(`/api/admin/users/${deleteUser.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmUsername: deleteConfirm.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setDeleteOpen(false);
+        setDeleteUser(null);
+        setDeleteConfirm('');
+        setMessage({ type: 'success', text: `用户 ${deleteUser.username} 已删除` });
+        setPage(1);
+        refreshUsers();
+      } else {
+        setDeleteError(data.error || '删除失败');
+      }
+    } catch {
+      setDeleteError('网络错误，请重试');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
 
   const handleAction = async () => {
     if (!selectedUser || !newValue) return;
@@ -298,6 +335,12 @@ export default function AdminUsersPage() {
                         className="dq-btn dq-btn-sm dq-btn-danger"
                       >
                         扣款
+                      </button>
+                      <button
+                        onClick={() => { setDeleteUser(u); setDeleteConfirm(''); setDeleteError(''); setDeleteOpen(true); }}
+                        className="dq-btn dq-btn-sm dq-btn-danger"
+                      >
+                        删除
                       </button>
                     </div>
                   </td>
@@ -547,6 +590,64 @@ export default function AdminUsersPage() {
             >
               {loading ? '处理中...' : '确认'}
             </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除用户确认弹窗 */}
+      <Dialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          setDeleteOpen(open);
+          if (!open) {
+            setDeleteUser(null);
+            setDeleteConfirm('');
+            setDeleteError('');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>删除用户</DialogTitle>
+            <DialogDescription>该操作不可恢复，请谨慎操作</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <p className="text-[13px] leading-relaxed text-gray-600">
+              将永久删除用户 <b>{deleteUser?.username}</b>
+              {deleteUser?.real_name ? `（${deleteUser.real_name}）` : ''}
+              及其订单、回兑、提现、资金明细、客服会话、证件照等全部数据。
+            </p>
+            <p className="text-xs text-[var(--price)]">⚠️ 此操作不可恢复！</p>
+            <div className="space-y-1.5">
+              <Label htmlFor="delete-confirm">
+                请输入用户名 <span className="font-mono">{deleteUser?.username}</span> 确认
+              </Label>
+              <Input
+                id="delete-confirm"
+                value={deleteConfirm}
+                onChange={(e) => { setDeleteConfirm(e.target.value); setDeleteError(''); }}
+                placeholder={deleteUser ? `请输入 ${deleteUser.username}` : ''}
+                autoComplete="off"
+                className="rounded-xl"
+              />
+            </div>
+            {deleteError && <p className="text-xs text-[var(--price)]">{deleteError}</p>}
+            <div className="flex gap-2 pt-1">
+              <button
+                className="dq-btn dq-btn-outline flex-1"
+                onClick={() => setDeleteOpen(false)}
+                disabled={deleteLoading}
+              >
+                取消
+              </button>
+              <button
+                className="dq-btn dq-btn-danger flex-1"
+                onClick={handleDeleteUser}
+                disabled={deleteLoading || !deleteConfirm.trim() || deleteConfirm.trim() !== deleteUser?.username}
+              >
+                {deleteLoading ? '删除中...' : '确认删除'}
+              </button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

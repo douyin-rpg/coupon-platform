@@ -297,3 +297,100 @@ export async function PATCH(
 		return NextResponse.json({ error: "服务器错误" }, { status: 500 });
 	}
 }
+
+// 删除用户（连同订单、资金、客服等关联数据）
+export async function DELETE(
+	request: NextRequest,
+	{ params }: { params: Promise<{ id: string }> }
+) {
+	try {
+		const isAdmin = await verifyAdminAuth(request);
+		if (!isAdmin) {
+			return NextResponse.json({ error: "未授权" }, { status: 401 });
+		}
+
+		const { id } = await params;
+		const body = await request.json().catch(() => ({}));
+		const confirmUsername = typeof body?.confirmUsername === "string" ? body.confirmUsername.trim() : "";
+
+		const supabase = getSupabaseClient();
+		const { data: user, error: userError } = await supabase
+			.from("users")
+			.select("id, username, role, id_card_front, id_card_back")
+			.eq("id", id)
+			.single();
+
+		if (userError || !user) {
+			return NextResponse.json({ error: "用户不存在" }, { status: 404 });
+		}
+		if (user.role === "admin") {
+			return NextResponse.json({ error: "不能删除管理员账号" }, { status: 400 });
+		}
+		if (confirmUsername !== user.username) {
+			return NextResponse.json({ error: "请输入正确的用户名以确认删除" }, { status: 400 });
+		}
+
+		// 按依赖顺序删除关联数据（表不存在时忽略，避免历史库差异导致失败）
+		const tables = [
+			"chat_conversations",
+			"redemption_requests",
+			"user_coupons",
+			"withdrawals",
+			"transaction_logs",
+			"cart_items",
+			"addresses",
+			"red_packets",
+		];
+		for (const table of tables) {
+			const { error } = await supabase.from(table).delete().eq("user_id", id);
+			if (error && !/does not exist|relation/i.test(error.message)) {
+				return NextResponse.json({ error: `删除 ${table} 失败：${error.message}` }, { status: 500 });
+			}
+		}
+
+		// 注册码使用记录解除关联
+		await supabase.from("registration_codes").update({ used_by: null }).eq("used_by", id);
+
+		// 清理头像配置
+		await supabase.from("system_settings").delete().eq("key", `user_avatar:${id}`);
+
+		// 尽力清理对象存储里的证件照/头像（失败不影响数据删除）
+		try {
+			const { getSupabaseAdminClient } = await import("@/storage/database/supabase-client");
+			const admin = getSupabaseAdminClient();
+			const removeValue = async (value: unknown, defaultBucket: string) => {
+				if (typeof value !== "string" || !value.trim()) return;
+				const raw = value.trim();
+				const urlMatch = raw.match(/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/(.+?)(?:\?|$)/);
+				if (urlMatch) {
+					const bucket = urlMatch[1];
+					const path = decodeURIComponent(urlMatch[2]);
+					await admin.storage.from(bucket).remove([path]);
+				} else if (raw.startsWith("id-card/")) {
+					await admin.storage.from("uploads-private").remove([raw]);
+				} else {
+					void defaultBucket;
+				}
+			};
+			await removeValue(user.id_card_front, "uploads-private");
+			await removeValue(user.id_card_back, "uploads-private");
+			const { data: files } = await admin.storage.from("uploads").list(`avatars/${id}`);
+			if (files && files.length > 0) {
+				await admin.storage.from("uploads").remove(files.map((f) => `avatars/${id}/${f.name}`));
+			}
+		} catch {
+			// 存储清理失败不阻塞
+		}
+
+		const { error: deleteError } = await supabase.from("users").delete().eq("id", id);
+		if (deleteError) {
+			return NextResponse.json({ error: `删除用户失败：${deleteError.message}` }, { status: 500 });
+		}
+
+		return NextResponse.json({ success: true, message: "用户已删除" });
+	} catch (err) {
+		const message = err instanceof Error ? err.message : "删除用户失败";
+		return NextResponse.json({ error: message }, { status: 500 });
+	}
+}
+
