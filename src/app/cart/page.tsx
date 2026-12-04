@@ -20,7 +20,7 @@ interface CartItem {
 
 export default function CartPage() {
   const router = useRouter();
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, loading: authLoading } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -42,8 +42,14 @@ export default function CartPage() {
   };
 
   useEffect(() => {
-    loadCart();
-  }, []);
+    if (authLoading) return;
+    if (user) void loadCart();
+    else setLoading(false);
+  }, [authLoading, user]);
+
+  useEffect(() => {
+    if (!authLoading && !user) router.push("/login");
+  }, [authLoading, user, router]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -93,7 +99,7 @@ export default function CartPage() {
         const res = await fetch("/api/coupons/grab", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ couponId: item.coupon_id, paymentPassword: payPassword }),
+          body: JSON.stringify({ couponId: item.coupon_id, paymentPassword: payPassword, quantity: item.quantity }),
         });
         const data = await res.json();
         if (res.ok && data.success) {
@@ -123,10 +129,15 @@ export default function CartPage() {
     loadCart();
   };
 
-  if (!user) {
-    router.push("/login");
-    return null;
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA]">
+        <span className="text-gray-400">加载中...</span>
+      </div>
+    );
   }
+
+  if (!user) return null;
 
   const formatPrice = (price: number) => price.toLocaleString("zh-CN");
 

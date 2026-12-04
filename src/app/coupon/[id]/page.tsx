@@ -6,7 +6,6 @@ import { useAuth } from "@/contexts/auth-context";
 import { getBeijingMinutes, getBeijingTime } from "@/lib/utils";
 import { ArrowLeftIcon, CheckCircleIcon, ClockIcon, CouponIcon, CreditCardIcon, InfoIcon, LockIcon, ShieldIcon, ShoppingCartIcon, XIcon } from '@/components/icons';
 import BottomNav from "@/components/bottom-nav";
-import GrabNotification from "@/components/grab-notification";
 import Footer from "@/components/footer";
 
 interface Session {
@@ -489,7 +488,6 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
         </div>
       )}
 
-      <GrabNotification isActive={sessionState === 'active'} couponNames={[coupon.name]} />
       <Footer />
       <BottomNav active="mall" />
     </div>

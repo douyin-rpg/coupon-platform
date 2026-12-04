@@ -581,28 +581,38 @@ export async function maybeAutoReply(
 ): Promise<ChatMessage | null> {
   const settings = await getSupportSettings();
   const rules = settings.auto_replies.length ? settings.auto_replies : DEFAULT_AUTO_REPLIES;
-  const hit = rules.find((rule) =>
-    rule.keyword
+
+  // 归一化：去掉空格和常见标点，方便「怎么抢券」「抢券怎么办」等口语化输入也能命中
+  const normalized = userContent
+    .toLowerCase()
+    .replace(/[\s,，。.!！?？、;；:：'"“”‘’()（）【】\[\]]/g, '');
+
+  const hit = rules.find((rule) => {
+    const keywords = rule.keyword
       .split(/[,，、\s]+/)
-      .map((k) => k.trim())
-      .filter(Boolean)
-      .some((k) => userContent.includes(k)),
-  );
-  if (!hit) return null;
+      .map((k) => k.trim().toLowerCase().replace(/[\s,，。.!！?？、;；:："'“”‘’()（）【】\[\]]/g, ''))
+      .filter(Boolean);
+    return keywords.some((k) => normalized.includes(k) || (normalized.length >= 2 && k.includes(normalized)));
+  });
+
+  // 没命中关键词也兜底回复一次（只回复一次，避免每条消息都刷屏）
+  const FALLBACK_REPLY = '您好，已收到您的问题，客服会尽快回复您。您也可以点击上方常见问题快速查看答案～';
+  const replyContent = hit ? hit.reply : FALLBACK_REPLY;
+
   const supabase = getSupabaseAdminClient();
   const { data: exists } = await supabase
     .from('chat_messages')
     .select('id')
     .eq('conversation_id', conversationId)
     .eq('sender', 'admin')
-    .eq('content', hit.reply)
+    .eq('content', replyContent)
     .limit(1)
     .maybeSingle();
   if (exists) return null;
 
   const conversation = await getConversationById(conversationId);
   if (!conversation) return null;
-  const message = await insertMessage(conversationId, 'admin', hit.reply, 'text');
+  const message = await insertMessage(conversationId, 'admin', replyContent, 'text');
   if (!message) return null;
   await touchConversation(conversation, message);
   return message;
