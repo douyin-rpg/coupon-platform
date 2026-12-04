@@ -646,14 +646,14 @@ export default function SupportPage() {
             )}
             <span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-[#0A1A30] ${statusColor}`} />
           </div>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h1 className="flex items-center gap-1.5 text-[15px] font-semibold tracking-wide">
               抖音客服
               <span className="text-[10px] font-normal text-white/50 border border-white/15 bg-white/5 rounded px-1.5 py-0.5">官方</span>
             </h1>
-            <p className="text-[11px] text-white/60 flex items-center gap-1">
-              <span className={`inline-block w-1.5 h-1.5 rounded-full ${statusColor}`} />
-              {statusText}
+            <p className="flex items-center gap-1 truncate text-[11px] text-white/60">
+              <span className={`inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full ${statusColor}`} />
+              <span className="truncate">{statusText}</span>
             </p>
           </div>
           <span className="whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10.5px] text-white/55">
