@@ -8,6 +8,8 @@ services:
     image: huiqiang-web:latest
     container_name: huiqiang-web
     restart: unless-stopped
+    mem_limit: 3g
+    cpus: "3.5"
     env_file:
       - .env.production
     environment:

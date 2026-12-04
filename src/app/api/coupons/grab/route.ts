@@ -3,6 +3,7 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getCurrentUser } from '@/lib/auth';
 import bcrypt from 'bcryptjs';
 import { getBeijingMinutes } from '@/lib/utils';
+import { rateLimit } from '@/lib/rate-limit';
 
 /** 单次抢券数量上限（防止恶意批量） */
 const MAX_QUANTITY = 20;
@@ -23,6 +24,9 @@ export async function POST(request: Request) {
     const payload = await getCurrentUser();
     if (!payload) {
       return NextResponse.json({ error: '未登录' }, { status: 401 });
+    }
+    if (!rateLimit(`grab:${payload.userId}`, 20, 60_000)) {
+      return NextResponse.json({ error: '操作太频繁，请稍后再试' }, { status: 429 });
     }
 
     const { couponId, paymentPassword, quantity: rawQuantity } = await request.json();

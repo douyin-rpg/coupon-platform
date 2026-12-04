@@ -2,12 +2,16 @@ import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getCurrentUser } from '@/lib/auth';
 import bcrypt from 'bcryptjs';
+import { rateLimit } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   try {
     const payload = await getCurrentUser();
     if (!payload) {
       return NextResponse.json({ error: '未登录' }, { status: 401 });
+    }
+    if (!rateLimit(`redeem:${payload.userId}`, 10, 60_000)) {
+      return NextResponse.json({ error: '操作太频繁，请稍后再试' }, { status: 429 });
     }
 
     const body = await request.json();

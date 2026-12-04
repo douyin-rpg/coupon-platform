@@ -15,7 +15,6 @@ interface CartItem {
   coupon_name: string;
   coupon_price: number;
   coupon_image: string | null;
-  coupon_remaining: number;
 }
 
 export default function CartPage() {
@@ -46,7 +45,6 @@ export default function CartPage() {
             coupon_name: String(coupon.name || "优惠券"),
             coupon_price: Number(coupon.price ?? 0),
             coupon_image: typeof coupon.image_url === "string" ? coupon.image_url : null,
-            coupon_remaining: Number(coupon.remaining_quantity ?? 0),
           } as CartItem;
         });
         setItems(mapped);
@@ -214,7 +212,6 @@ export default function CartPage() {
 
                   <div className="flex-1 min-w-0">
                     <h3 className="text-sm font-medium text-[#1A1A1A] truncate">{item.coupon_name}</h3>
-                    <div className="text-xs text-gray-400 mt-1">剩余 {item.coupon_remaining} 件</div>
                     <div className="text-lg font-bold text-[#1890FF] mt-1 md:mt-0 tabular-nums">¥{formatPrice(item.coupon_price)}</div>
                   </div>
 

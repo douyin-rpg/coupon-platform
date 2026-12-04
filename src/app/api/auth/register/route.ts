@@ -2,9 +2,13 @@ import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { signToken } from '@/lib/auth';
 import bcrypt from 'bcryptjs';
+import { rateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   try {
+    if (!rateLimit(`register:${getClientIp(request)}`, 10, 10 * 60_000)) {
+      return NextResponse.json({ error: '注册太频繁，请稍后再试' }, { status: 429 });
+    }
     const { username, realName, password, payPassword, registrationCode } = await request.json();
 
     if (!username || !realName || !password || !registrationCode) {

@@ -5,6 +5,7 @@
  */
 type CacheEntry = { value: unknown; expiresAt: number };
 
+const MAX_ENTRIES = 300;
 const store = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<unknown>>();
 
@@ -22,6 +23,11 @@ export async function cached<T>(key: string, ttlMs: number, loader: () => Promis
 
   const promise = loader()
     .then((value) => {
+      // 缓存上限保护：攻击者用随机参数刷接口时不会把内存撑爆
+      if (!store.has(key) && store.size >= MAX_ENTRIES) {
+        const oldest = store.keys().next().value;
+        if (oldest !== undefined) store.delete(oldest);
+      }
       store.set(key, { value, expiresAt: Date.now() + ttlMs });
       return value;
     })
