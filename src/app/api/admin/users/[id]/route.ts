@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { resolvePrivateUrl } from "@/lib/private-storage";
-import { verifyAdminAuth } from "@/lib/auth";
+import { verifyAdminAuth, invalidateUserAuthCache } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 
 // 获取单个用户详情
@@ -273,6 +273,7 @@ export async function PATCH(
 					.from("users")
 					.update({ login_frozen: !!login_frozen })
 					.eq("id", id);
+				if (!error) invalidateUserAuthCache(id);
 				if (error) {
 					return NextResponse.json({ error: "操作失败" }, { status: 500 });
 				}
