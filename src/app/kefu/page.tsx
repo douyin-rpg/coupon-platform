@@ -150,6 +150,7 @@ export default function KefuWorkbenchPage() {
   const [settings, setSettings] = useState<SupportSettings>(DEFAULT_SETTINGS);
   const [showSettings, setShowSettings] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
+  const [strongAlert, setStrongAlert] = useState(true);
   const [workStart, setWorkStart] = useState('09:00');
   const [workEnd, setWorkEnd] = useState('23:00');
   const [greeting, setGreeting] = useState('');
@@ -691,6 +692,53 @@ export default function KefuWorkbenchPage() {
     });
   };
 
+  // 强提醒：持久化开关
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('kefu_strong_alert');
+      if (saved === '0') setStrongAlert(false);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('kefu_strong_alert', strongAlert ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [strongAlert]);
+
+  const toggleStrongAlert = () => {
+    const next = !strongAlert;
+    setStrongAlert(next);
+    if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  };
+
+  // 有未处理会话且页面在后台时，每 20 秒重复提醒，直到处理完
+  useEffect(() => {
+    if (!strongAlert || unreadTotal <= 0) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) return;
+      playNewMessageSound();
+      flashTitle(`【${unreadTotal} 个客户会话待处理】`);
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification('客服消息待处理', {
+            body: `还有 ${unreadTotal} 个客户会话未处理，请尽快回复`,
+            tag: 'kefu-strong-reminder',
+          });
+        } catch {
+          // ignore
+        }
+      }
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [strongAlert, unreadTotal]);
+
   // Supabase Realtime 信号：收到新消息/已读/关闭立即刷新，不可用时退回轮询
   useEffect(() => {
     let cancelled = false;
@@ -960,6 +1008,18 @@ export default function KefuWorkbenchPage() {
             {soundOn ? '提示音开' : '提示音关'}
           </button>
           <button
+            onClick={toggleStrongAlert}
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
+              strongAlert
+                ? 'border-[#FE2C55]/50 bg-[#FE2C55]/15 text-[#FF8FA8] hover:bg-[#FE2C55]/25'
+                : 'border-white/10 bg-white/5 text-gray-500 hover:bg-white/10'
+            }`}
+            title={strongAlert ? '强提醒：开（新消息循环提醒直到处理）' : '强提醒：关'}
+          >
+            <BellIcon className="h-3.5 w-3.5" />
+            {strongAlert ? '强提醒开' : '强提醒关'}
+          </button>
+          <button
             onClick={fetchConversations}
             className="text-xs text-gray-300 bg-white/5 border border-white/10 rounded-lg px-3 py-2 hover:bg-white/10 transition-colors"
           >
@@ -967,6 +1027,34 @@ export default function KefuWorkbenchPage() {
           </button>
         </div>
       </header>
+
+      {/* 强提醒横幅：有未处理会话时常驻，点击直达 */}
+      {strongAlert && unreadTotal > 0 && (
+        <div className="flex flex-shrink-0 items-center justify-center gap-2 bg-[#FE2C55] px-3 py-1.5 text-[12px] font-medium text-white">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+          </span>
+          <span>有 {unreadTotal} 个客户会话待处理</span>
+          <button
+            onClick={() => {
+              const target = conversations.find(c => (c.unread_admin || 0) > 0);
+              if (target) selectConversation(target.id);
+            }}
+            className="ml-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[11.5px] hover:bg-white/30"
+          >
+            立即查看
+          </button>
+          <button
+            onClick={() => setStrongAlert(false)}
+            className="ml-1 text-white/70 hover:text-white"
+            aria-label="关闭强提醒"
+            title="关闭强提醒（可在右上角重新开启）"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* ═══ 设置弹窗 ═══ */}
       {showSettings && (

@@ -583,7 +583,7 @@ export default function SupportPage() {
 
   if (loading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA]">
+      <div className="support-shell flex items-center justify-center bg-[#F5F7FA]">
         <span className="text-gray-400">加载中...</span>
       </div>
     );
@@ -621,10 +621,10 @@ export default function SupportPage() {
         : 'bg-green-400';
 
   return (
-    <div className="min-h-[100dvh] bg-[#F5F7FA] flex flex-col">
+    <div className="support-shell flex flex-col overflow-hidden bg-[#F5F7FA]">
       {/* Header - 抖音风格 */}
       <header className="bg-gradient-to-r from-[#060E1A] via-[#0A1A30] to-[#060E1A] text-white">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3.5 sm:px-6">
           <button
             onClick={() => router.back()}
             className="p-2 -ml-2 rounded-lg hover:bg-white/10 transition-colors"
@@ -647,7 +647,7 @@ export default function SupportPage() {
             <span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-[#0A1A30] ${statusColor}`} />
           </div>
           <div className="flex-1">
-            <h1 className="font-semibold text-[15px] flex items-center gap-1.5">
+            <h1 className="flex items-center gap-1.5 text-[15px] font-semibold tracking-wide">
               抖音客服
               <span className="text-[10px] font-normal text-white/50 border border-white/15 bg-white/5 rounded px-1.5 py-0.5">官方</span>
             </h1>
@@ -656,8 +656,8 @@ export default function SupportPage() {
               {statusText}
             </p>
           </div>
-          <span className="text-[11px] text-white/50 bg-white/5 border border-white/10 rounded-full px-2.5 py-1 whitespace-nowrap">
-            {pollingMode ? '自动刷新' : `工作时间 ${settings.work_start}-${settings.work_end}`}
+          <span className="whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10.5px] text-white/55">
+            {offlineNow ? '离线留言' : `在线 ${settings.work_start}-${settings.work_end}`}
           </span>
         </div>
       </header>
@@ -687,8 +687,8 @@ export default function SupportPage() {
       )}
 
       {/* Chat body */}
-      <div className="flex-1 max-w-3xl w-full mx-auto flex flex-col min-h-0">
-        <div ref={scrollBoxRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+        <div ref={scrollBoxRef} className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
           {hasMoreHistory && (
             <div className="flex justify-center">
               <button
@@ -702,15 +702,20 @@ export default function SupportPage() {
           )}
 
           {/* 系统欢迎语 */}
-          <div className="flex justify-center">
-            <div className="max-w-[85%] bg-white rounded-xl rounded-tl-sm border border-gray-100 shadow-sm px-4 py-2.5 text-[12.5px] text-gray-500 leading-relaxed">
-              {settings.auto_greeting ||
-                '您好，欢迎来到惠抢券在线客服～\n请描述您遇到的问题，如：抢券失败、回兑进度、提现到账、账户绑定等，我们会尽快为您解答。'}
+          <div className="flex items-start gap-2.5">
+            <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] ring-1 ring-white/40">
+              <MusicIcon className="h-4 w-4 text-white" filled />
+            </div>
+            <div className="max-w-[82%] rounded-2xl rounded-tl-md border border-gray-100 bg-white px-4 py-3 text-[13.5px] leading-6 text-gray-600 shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
+              <div className="whitespace-pre-wrap">
+                {settings.auto_greeting ||
+                  '您好，欢迎来到惠抢券在线客服～\n请描述您遇到的问题，如：抢券失败、回兑进度、提现到账、账户绑定等，我们会尽快为您解答。'}
+              </div>
             </div>
           </div>
 
           {/* FAQ 快捷入口 */}
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {faqList.map((faq) => (
               <button
                 key={faq.q}
@@ -718,10 +723,10 @@ export default function SupportPage() {
                   setInput(faq.q);
                   void sendChatMessage(faq.q);
                 }}
-                className="rounded-full border border-[#1890FF]/25 bg-white px-3 py-1.5 text-[12px] text-[#1890FF] shadow-sm transition-colors hover:bg-blue-50 active:scale-95"
+                className="flex items-center gap-2 rounded-xl border border-gray-100 bg-white px-3 py-2.5 text-left text-[12.5px] font-medium text-gray-700 shadow-[0_1px_6px_rgba(15,23,42,0.04)] transition-all hover:border-[#1890FF]/30 hover:bg-blue-50/60 active:scale-[0.98]"
               >
-                <span className="mr-1">{faq.icon}</span>
-                {faq.q}
+                <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[13px]">{faq.icon}</span>
+                <span className="min-w-0 truncate">{faq.q}</span>
               </button>
             ))}
           </div>
@@ -879,16 +884,16 @@ export default function SupportPage() {
                       <img
                         src={settings.avatar}
                         alt="客服"
-                        className="w-7 h-7 rounded-full object-cover ring-1 ring-[#00D4FF]/30"
+                        className="h-8 w-8 rounded-full object-cover ring-1 ring-[#00D4FF]/30"
                       />
                     ) : (
-                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] flex items-center justify-center">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#00D4FF] to-[#7B61FF]">
                         <MusicIcon className="w-3.5 h-3.5 text-white" filled />
                       </div>
                     )}
                   </div>
                 )}
-                <div className={`max-w-[78%] flex ${isMine ? 'flex-row-reverse' : 'flex-row'} items-end gap-1.5`}>
+                <div className={`max-w-[82%] flex ${isMine ? 'flex-row-reverse' : 'flex-row'} items-end gap-1.5`}>
                   {isImage ? (
                     <div
                       className={`overflow-hidden rounded-xl shadow-sm border ${
@@ -908,14 +913,14 @@ export default function SupportPage() {
                     </div>
                   ) : (
                     <div
-                      className={`px-3.5 py-2.5 text-[13.5px] leading-relaxed shadow-sm ${
+                      className={`px-4 py-2.5 text-[14px] leading-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] ${
                         isMine
-                          ? 'bg-gradient-to-br from-[#1890FF] to-[#00B4FF] text-white rounded-xl rounded-br-sm'
-                          : 'bg-white border border-gray-100 text-gray-700 rounded-xl rounded-bl-sm'
+                          ? 'rounded-2xl rounded-br-md bg-gradient-to-br from-[#1890FF] to-[#00B4FF] text-white'
+                          : 'rounded-2xl rounded-bl-md border border-gray-100 bg-white text-gray-700'
                       }`}
                     >
                       <div className="whitespace-pre-wrap break-words">{msg.content}</div>
-                      <div className={`mt-1 text-[10px] ${isMine ? 'text-white/60' : 'text-gray-300'}`}>
+                      <div className={`mt-1.5 text-[10.5px] ${isMine ? 'text-white/55' : 'text-gray-300'}`}>
                         {formatTime(msg.created_at)}
                       </div>
                     </div>
@@ -940,7 +945,7 @@ export default function SupportPage() {
                     <img src={item.imageUrl || ''} alt="图片发送中" className="max-w-[240px] max-h-64 object-cover block opacity-80" />
                   </div>
                 ) : (
-                  <div className="rounded-xl rounded-br-sm bg-gradient-to-br from-[#1890FF] to-[#00B4FF] px-3.5 py-2.5 text-[13.5px] leading-relaxed text-white shadow-sm">
+                  <div className="rounded-2xl rounded-br-md bg-gradient-to-br from-[#1890FF] to-[#00B4FF] px-4 py-2.5 text-[14px] leading-6 text-white shadow-[0_2px_10px_rgba(15,23,42,0.05)]">
                     <div className="whitespace-pre-wrap break-words">{item.content}</div>
                   </div>
                 )}
@@ -967,8 +972,8 @@ export default function SupportPage() {
         </div>
 
         {/* Input area */}
-        <div className="bg-white border-t border-gray-100 px-4 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-end gap-2">
+        <div className="flex-shrink-0 border-t border-gray-100 bg-white px-3 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pt-2.5 sm:px-6">
+          <div className="mx-auto flex max-w-3xl items-end gap-2">
             <input
               ref={fileInputRef}
               type="file"
@@ -976,42 +981,44 @@ export default function SupportPage() {
               className="hidden"
               onChange={handleFile}
             />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={sendingImage}
-              className="p-2.5 rounded-lg text-gray-400 hover:text-[#1890FF] hover:bg-blue-50 transition-colors disabled:opacity-50 flex-shrink-0"
-              aria-label="发送图片"
-              title="发送图片"
-            >
-              <PictureIcon className="w-5 h-5" />
-            </button>
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  void handleSend();
-                }
-              }}
-              rows={1}
-              placeholder="输入您的问题，Enter 发送"
-              className="flex-1 resize-none rounded-lg border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#1890FF] focus:ring-2 focus:ring-[#1890FF]/10 outline-none px-3.5 py-2.5 text-[13.5px] min-h-[42px] max-h-32 transition-all"
-            />
+            <div className="flex min-w-0 flex-1 items-end rounded-2xl border border-gray-200 bg-gray-50 px-1.5 py-1 transition-all focus-within:border-[#1890FF]/50 focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(24,144,255,0.08)]">
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={sendingImage}
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-white hover:text-[#1890FF] disabled:opacity-50"
+                aria-label="发送图片"
+                title="发送图片"
+              >
+                <PictureIcon className="h-5 w-5" />
+              </button>
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    void handleSend();
+                  }
+                }}
+                rows={1}
+                placeholder="请输入您的问题…"
+                className="max-h-28 min-h-[38px] flex-1 resize-none bg-transparent px-1 py-1.5 text-[15px] leading-6 text-gray-800 outline-none placeholder:text-gray-400 sm:text-[14px]"
+              />
+            </div>
             <button
               onClick={() => void handleSend()}
               disabled={!input.trim() || sending}
-              className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg font-medium text-[13.5px] transition-all active:scale-95 ${
+              className={`flex h-10 flex-shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13.5px] font-medium transition-all active:scale-95 ${
                 input.trim()
-                  ? 'bg-gradient-to-r from-[#1890FF] to-[#00B4FF] text-white shadow-lg shadow-[#1890FF]/25 hover:shadow-[#1890FF]/40'
+                  ? 'bg-gradient-to-r from-[#1890FF] to-[#00B4FF] text-white shadow-[0_4px_14px_rgba(24,144,255,0.3)]'
                   : 'bg-gray-100 text-gray-400 cursor-not-allowed'
               }`}
             >
-              <SendIcon className="w-4 h-4" />
-              发送
+              <SendIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">发送</span>
             </button>
           </div>
-          <p className="text-[10.5px] text-gray-300 mt-1.5 pl-1">
+          <p className="mx-auto mt-1.5 max-w-3xl px-1 text-[10.5px] text-gray-400">
             常见问题会自动回复；如未解决请继续描述，客服会尽快接入。
           </p>
         </div>

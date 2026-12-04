@@ -730,3 +730,9 @@ html {
     font-size: 16px !important;
   }
 }
+
+/* 客服页固定视口高度：兼容不支持 dvh 的旧浏览器（荣耀/华为自带浏览器等） */
+.support-shell {
+  height: 100vh;
+  height: 100dvh;
+}
