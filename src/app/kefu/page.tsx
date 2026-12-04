@@ -179,6 +179,7 @@ export default function KefuWorkbenchPage() {
   const [notifications, setNotifications] = useState<{ id: string; type: string; title: string; content: string; is_read: boolean; created_at: string }[]>([]);
   const [notifUnread, setNotifUnread] = useState(0);
   const [showStats, setShowStats] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   // refs
@@ -959,8 +960,43 @@ export default function KefuWorkbenchPage() {
 
   return (
     <div className="flex flex-col h-[100dvh] bg-[#0F1724] overflow-hidden">
-      {/* ═══ 顶栏：客服状态 + 工作设置 + 提示音 ═══ */}
-      <header className="h-14 flex-shrink-0 flex items-center justify-between px-4 bg-gradient-to-r from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-b border-white/10">
+      {/* ═══ 手机端顶栏（简洁版） ═══ */}
+      <header className="flex sm:hidden h-[52px] flex-shrink-0 items-center justify-between gap-2 px-2.5 bg-gradient-to-r from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-b border-white/10">
+        <div className="flex min-w-0 items-center gap-2">
+          <a href="/admin" aria-label="返回管理后台" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-white/10 hover:text-white">
+            ←
+          </a>
+          <span className="relative flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-bl from-[#00D4FF] to-[#7B61FF]">
+            <HeadphoneIcon className="h-3.5 w-3.5 text-white" filled />
+            <span className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-[#060E1A] ${activeStatus.dot}`} />
+          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-[12px] font-semibold text-white">惠抢券客服</p>
+            <p className={`text-[9.5px] ${connected ? 'text-green-400' : 'text-amber-400'}`}>{connected ? '● 实时在线' : '○ 连接中'}</p>
+          </div>
+        </div>
+        <div className="flex flex-shrink-0 items-center gap-1.5">
+          <select
+            value={settings.online}
+            onChange={e => updateOnline(e.target.value as 'online' | 'busy' | 'offline')}
+            className="max-w-[86px] rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] text-gray-200 outline-none"
+          >
+            <option value="online" className="text-gray-800">在线</option>
+            <option value="busy" className="text-gray-800">忙碌</option>
+            <option value="offline" className="text-gray-800">离线</option>
+          </select>
+          <button
+            onClick={() => setShowMobileMenu(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10"
+            aria-label="更多操作"
+          >
+            <MoreIcon className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* ═══ 桌面端顶栏：客服状态 + 工作设置 + 提示音 ═══ */}
+      <header className="hidden sm:flex h-14 flex-shrink-0 items-center justify-between px-4 bg-gradient-to-r from-[#060E1A] via-[#0A1A30] to-[#060E1A] border-b border-white/10">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             {/* 客服头像（可点击更换） */}
@@ -1063,6 +1099,37 @@ export default function KefuWorkbenchPage() {
           </button>
         </div>
       </header>
+
+      {showMobileMenu && (
+        <div className="fixed inset-0 z-[70] flex items-end bg-black/50 sm:hidden" onClick={() => setShowMobileMenu(false)}>
+          <div className="w-full rounded-t-2xl bg-white p-4 pb-7" onClick={e => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-[14px] font-semibold text-gray-800">更多操作</span>
+              <button onClick={() => setShowMobileMenu(false)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100" aria-label="关闭">×</button>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              <button onClick={() => { setShowMobileMenu(false); setShowSettings(true); }} className="flex flex-col items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50 py-3 text-[11px] text-gray-600">
+                <ClockIcon className="h-4 w-4 text-[#1890FF]" /> 工作时间
+              </button>
+              <button onClick={() => { setShowMobileMenu(false); toggleSound(); }} className={`flex flex-col items-center gap-1.5 rounded-xl border py-3 text-[11px] ${soundOn ? 'border-[#1890FF]/30 bg-[#1890FF]/5 text-[#1890FF]' : 'border-gray-100 bg-gray-50 text-gray-600'}`}>
+                <MusicIcon className="h-4 w-4" /> 提示音{soundOn ? '开' : '关'}
+              </button>
+              <button onClick={() => { setShowMobileMenu(false); toggleStrongAlert(); }} className={`flex flex-col items-center gap-1.5 rounded-xl border py-3 text-[11px] ${strongAlert ? 'border-[#FE2C55]/30 bg-[#FE2C55]/5 text-[#FE2C55]' : 'border-gray-100 bg-gray-50 text-gray-600'}`}>
+                <BellIcon className="h-4 w-4" /> 强提醒{strongAlert ? '开' : '关'}
+              </button>
+              <button onClick={() => { setShowMobileMenu(false); fetchConversations(); }} className="flex flex-col items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50 py-3 text-[11px] text-gray-600">
+                <ChartIcon className="h-4 w-4 text-[#1890FF]" /> 刷新
+              </button>
+              <button onClick={() => { setShowMobileMenu(false); setLeftPanel('history'); if (!historyCustomers.length) void fetchHistoryCustomers(historyCustomerStatus); }} className="flex flex-col items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50 py-3 text-[11px] text-gray-600">
+                <ChatIcon className="h-4 w-4 text-[#1890FF]" /> 消息记录
+              </button>
+              <a href="/admin" className="flex flex-col items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50 py-3 text-[11px] text-gray-600">
+                <EarthIcon className="h-4 w-4 text-[#1890FF]" /> 管理后台
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 强提醒横幅：有未处理会话时常驻，点击直达 */}
       {strongAlert && unreadTotal > 0 && (
