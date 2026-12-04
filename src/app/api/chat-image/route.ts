@@ -26,19 +26,19 @@ export async function GET(request: NextRequest) {
       // 校验这张图片确实属于当前用户的会话
       const { data: messages } = await admin
         .from('chat_messages')
-        .select('id, conversation_id')
-        .eq('image_url', key)
-        .limit(1);
-      const message = messages?.[0];
-      if (!message) {
+        .select('conversation_id')
+        .eq('image_url', key);
+      const conversationIds = [...new Set((messages || []).map((m) => m.conversation_id).filter(Boolean))];
+      if (!conversationIds.length) {
         return NextResponse.json({ error: '图片不存在' }, { status: 404 });
       }
-      const { data: conversation } = await admin
+      const { data: owned } = await admin
         .from('chat_conversations')
-        .select('user_id')
-        .eq('id', message.conversation_id)
-        .maybeSingle();
-      if (conversation?.user_id !== userId) {
+        .select('id')
+        .in('id', conversationIds)
+        .eq('user_id', userId)
+        .limit(1);
+      if (!owned || owned.length === 0) {
         return NextResponse.json({ error: '无权查看' }, { status: 403 });
       }
     }
