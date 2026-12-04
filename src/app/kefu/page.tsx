@@ -1465,12 +1465,19 @@ export default function KefuWorkbenchPage() {
         </aside>
 
         {/* ── 左功能面板：会话列表 / 快捷话术库 ── */}
-        <aside className={`${activeId ? 'hidden sm:flex' : 'flex'} min-h-0 w-full sm:w-72 lg:w-80 flex-shrink-0 flex-col bg-white border-r border-gray-100`}>
+        <aside className={`${activeId ? (leftPanel === 'quickreplies' ? 'flex' : 'hidden sm:flex') : 'flex'} min-h-0 w-full sm:w-72 lg:w-80 flex-shrink-0 flex-col bg-white border-r border-gray-100`}>
           {leftPanel === 'quickreplies' ? (
             <>
               <div className="px-4 pt-4 pb-2.5 border-b border-gray-100">
                 <div className="flex items-center justify-between">
                   <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-gray-800">
+                    <button
+                      onClick={() => setLeftPanel('conversations')}
+                      className="mr-1 rounded-md p-1 text-gray-400 hover:bg-gray-100 sm:hidden"
+                      aria-label="返回会话"
+                    >
+                      ←
+                    </button>
                     <TagIcon className="h-4 w-4 text-[#1890FF]" /> 快捷话术
                   </h2>
                   <span className="text-[10px] text-gray-300">{matchedQuickReplies.length} / {quickReplies.length} 条</span>
@@ -1512,6 +1519,9 @@ export default function KefuWorkbenchPage() {
                                         .replace(/\{\{username\}\}|\{\{name\}\}/g, name)
                                         .replace(/\{\{date\}\}/g, new Date().toLocaleDateString('zh-CN'));
                                       setInput(text);
+                                      if (typeof window !== 'undefined' && window.innerWidth < 640) {
+                                        setLeftPanel('conversations');
+                                      }
                                     }
                                   }}
                                   className="min-w-0 flex-1 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-[#F0F8FF]"
@@ -1862,7 +1872,7 @@ export default function KefuWorkbenchPage() {
         </aside>
 
         {/* ── 中：聊天区 ── */}
-        <main className={`${activeId ? 'flex' : 'hidden sm:flex'} min-h-0 flex-1 flex-col min-w-0 bg-[#F5F7FA]`}>
+        <main className={`${activeId ? (leftPanel === 'quickreplies' ? 'hidden sm:flex' : 'flex') : 'hidden sm:flex'} min-h-0 flex-1 flex-col min-w-0 bg-[#F5F7FA]`}>
           {/* 会话头 */}
           {activeId ? (
             <div className="h-14 flex-shrink-0 flex items-center justify-between px-3 sm:px-5 bg-white border-b border-gray-100">
@@ -2044,10 +2054,11 @@ export default function KefuWorkbenchPage() {
                         handleSend();
                       }
                     }}
-                    rows={3}
-                    placeholder={activeId ? '输入消息（Enter 发送，Shift+Enter 换行）' : '请先选择会话'}
+                    rows={1}
+                    placeholder={activeId ? '输入消息…' : '请先选择会话'}
+                    title="Enter 发送，Shift+Enter 换行"
                     disabled={!activeId}
-                    className="flex-1 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-[14px] leading-6 outline-none resize-y focus:border-[#1890FF]/40 focus:bg-white min-h-[84px] max-h-[220px] transition-colors disabled:opacity-50"
+                    className="flex-1 bg-gray-50 border border-gray-100 rounded-xl px-4 py-2.5 text-[14px] leading-6 outline-none resize-y focus:border-[#1890FF]/40 focus:bg-white min-h-[44px] sm:min-h-[84px] max-h-[140px] sm:max-h-[220px] transition-colors disabled:opacity-50"
                   />
                   <button
                     onClick={handleSend}
