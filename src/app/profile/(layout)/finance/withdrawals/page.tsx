@@ -129,7 +129,7 @@ export default function WithdrawalsPage() {
                     提现至 {w.bank_name || '-'}（尾号{w.bank_card_number?.slice(-4) || '-'}）· {fmtTime(w.created_at)}
                   </p>
                   {w.status === 'rejected' && w.admin_note && (
-                    <div className="mt-2 rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2 text-xs text-[var(--price)]">
+                    <div className="mt-2 rounded-lg border border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] px-3 py-2 text-xs text-[var(--price)]">
                       <span className="font-medium">拒绝原因：</span>{w.admin_note}
                     </div>
                   )}

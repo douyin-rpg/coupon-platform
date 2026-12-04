@@ -148,8 +148,8 @@ export default function VerifyPage() {
         <ProfileContent aside={aside}>
           <SectionCard icon={<XIcon className="h-4 w-4" />} title="认证状态" description="资料审核未通过，请修改后重新提交">
             <div className="flex flex-col items-center py-6 text-center">
-              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_rgba(254,44,85,0.16)] ring-1 ring-[var(--price)]/25">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--price)]/10">
+              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_rgba(254,44,85,0.16)] ring-1 ring-[#FE2C55]/25">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FE2C55]/10">
                   <XIcon className="h-8 w-8 text-[var(--price)]" />
                 </span>
               </span>
@@ -263,7 +263,7 @@ export default function VerifyPage() {
               className={`mt-4 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[13px] ${
                 message.type === 'success'
                   ? 'border-[#22CEE0]/30 bg-[#22CEE0]/5 text-[#0B7F8C]'
-                  : 'border-[var(--price)]/20 bg-[var(--price)]/5 text-[var(--price)]'
+                  : 'border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] text-[#FE2C55]'
               }`}
             >
               {message.type === 'success' ? <CheckMarkIcon className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />}

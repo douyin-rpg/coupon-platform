@@ -181,7 +181,7 @@ export default function PasswordPage() {
                 className={`flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[13px] ${
                   message.type === 'success'
                     ? 'border-[#22CEE0]/30 bg-[#22CEE0]/5 text-[#0B7F8C]'
-                    : 'border-[var(--price)]/20 bg-[var(--price)]/5 text-[var(--price)]'
+                    : 'border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] text-[#FE2C55]'
                 }`}
               >
                 {message.type === 'success' ? <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />}

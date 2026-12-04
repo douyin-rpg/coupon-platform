@@ -193,7 +193,7 @@ export default function OrderPage() {
       {group.first.status === 'pending_use' && (
         applyingKey === group.key ? (
           <div className="space-y-2">
-            {error && <div className="rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2 text-xs text-[var(--price)]">{error}</div>}
+            {error && <div className="rounded-lg border border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] px-3 py-2 text-xs text-[var(--price)]">{error}</div>}
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="password"

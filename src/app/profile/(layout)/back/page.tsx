@@ -181,7 +181,7 @@ export default function BackPage() {
           {activeTab === 'pending_use' && selectedIds.length > 0 && (
             <div className="dq-card p-5">
               {error && (
-                <div className="mb-3 rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2 text-xs text-[var(--price)]">
+                <div className="mb-3 rounded-lg border border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] px-3 py-2 text-xs text-[var(--price)]">
                   {error}
                 </div>
               )}

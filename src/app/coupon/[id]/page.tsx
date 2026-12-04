@@ -240,7 +240,7 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
                   </div>
                 )}
                 <span className={`absolute right-3 top-3 ${stateBadge.cls}`}>{stateBadge.text}</span>
-                <span className="absolute bottom-3 left-3 rounded-full bg-[var(--price)]/90 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">已抢 999+</span>
+                <span className="absolute bottom-3 left-3 rounded-full bg-[#FE2C55]/90 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">已抢 999+</span>
               </div>
             </div>
           </div>
@@ -344,7 +344,7 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
 
             {/* 提示 */}
             {msg && !grabSuccess && (
-              <div className="rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2.5 text-center text-[13px] text-[var(--price)]">{msg}</div>
+              <div className="rounded-lg border border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] px-3 py-2.5 text-center text-[13px] text-[var(--price)]">{msg}</div>
             )}
           </div>
         </div>
@@ -473,9 +473,14 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
                 onChange={(e) => { setPaymentPassword(e.target.value.replace(/\D/g, '')); setMsg(''); }}
                 placeholder="请输入 6 位支付密码"
                 autoFocus
-                className="dq-input mt-2 text-center text-xl tracking-[0.5em]"
+                className={`dq-input mt-2 text-center text-xl tracking-[0.5em] ${msg ? 'border-[#FE2C55]' : ''}`}
+                aria-invalid={!!msg}
               />
-              {msg && <p className="mt-2 text-xs text-[var(--price)]">{msg}</p>}
+              {msg && (
+                <div role="alert" className="mt-2 rounded-lg border border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] px-3 py-2 text-[12.5px] text-[#FE2C55]">
+                  {msg}
+                </div>
+              )}
               <button type="submit" disabled={grabbing || paymentPassword.length < 6} className="dq-btn dq-btn-danger dq-btn-lg mt-4 w-full">
                 {grabbing ? '抢购中...' : `确认支付 ¥${formatPrice(coupon.price * quantity)}`}
               </button>

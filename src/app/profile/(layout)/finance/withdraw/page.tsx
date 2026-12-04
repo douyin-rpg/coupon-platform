@@ -60,16 +60,19 @@ export default function WithdrawPage() {
   useEffect(() => { fetchRecords(); }, [fetchRecords]);
 
   // 实时计算：手续费 = 金额 * 费率%，预计到账 = 金额 - 手续费
+  const [error, setError] = useState('');
+
   const numAmount = parseFloat(amount);
   const fee = numAmount > 0 && !isNaN(numAmount) ? Math.round(numAmount * feeRate) / 100 : 0;
   const actualAmount = numAmount > 0 && !isNaN(numAmount) ? Math.round((numAmount - fee) * 100) / 100 : 0;
 
   const handleSubmit = async () => {
-    if (!numAmount || numAmount <= 0) { alert('请输入有效金额'); return; }
-    if (!payPassword) { alert('请输入支付密码'); return; }
-    if (!user?.verifyStatus || user.verifyStatus !== "verified") { alert('请先完成实名认证'); return; }
-    if (!user?.bankBound) { alert('请先绑定收款账号'); return; }
-    if (actualAmount <= 0) { alert('提现金额过小，扣除手续费后无可提现余额'); return; }
+    if (!numAmount || numAmount <= 0) { setError('请输入有效金额'); return; }
+    if (!payPassword) { setError('请输入支付密码'); return; }
+    if (!user?.verifyStatus || user.verifyStatus !== "verified") { setError('请先完成实名认证'); return; }
+    if (!user?.bankBound) { setError('请先绑定收款账号'); return; }
+    if (actualAmount <= 0) { setError('提现金额过小，扣除手续费后无可提现余额'); return; }
+    setError('');
     setLoading(true);
     try {
       const res = await fetch('/api/user/withdraw', {
@@ -78,14 +81,14 @@ export default function WithdrawPage() {
         body: JSON.stringify({ amount: numAmount, paymentPassword: payPassword }),
       });
       const data = await res.json();
-      if (data.error) { alert(data.error); return; }
+      if (data.error) { setError(data.error); return; }
       alert('提现申请已提交，等待审核');
       setAmount('');
       setPayPassword('');
       setShowConfirm(false);
       refreshUser?.();
       fetchRecords();
-    } catch { alert('操作失败'); }
+    } catch { setError('操作失败，请重试'); }
     finally { setLoading(false); }
   };
 
@@ -156,7 +159,7 @@ export default function WithdrawPage() {
                     id="withdraw-amount"
                     type="number"
                     value={amount}
-                    onChange={e => setAmount(e.target.value)}
+                    onChange={e => { setAmount(e.target.value); setError(''); }}
                     placeholder="请输入提现金额"
                     style={{ paddingLeft: '2rem' }}
                     className="dq-input tabular-nums"
@@ -184,7 +187,7 @@ export default function WithdrawPage() {
                   id="withdraw-pay-password"
                   type="password"
                   value={payPassword}
-                  onChange={e => setPayPassword(e.target.value)}
+                  onChange={e => { setPayPassword(e.target.value); setError(''); }}
                   placeholder="请输入支付密码"
                   className="dq-input mt-1.5"
                 />
@@ -196,6 +199,12 @@ export default function WithdrawPage() {
                   {user?.bankName}（尾号{user?.bankCardNumber?.slice(-4)}）
                 </span>
               </div>
+
+              {error && !showConfirm && (
+                <div role="alert" className="rounded-lg border border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] px-3 py-2.5 text-[13px] text-[#FE2C55]">
+                  {error}
+                </div>
+              )}
 
               <button onClick={() => setShowConfirm(true)} disabled={loading} className="dq-btn dq-btn-primary dq-btn-lg w-full">
                 {loading ? '提交中...' : '确认提现'}
@@ -239,6 +248,11 @@ export default function WithdrawPage() {
                 <span className="text-[var(--ink-2)]">{user?.bankName}（尾号{user?.bankCardNumber?.slice(-4)}）</span>
               </div>
             </div>
+            {error && (
+              <div role="alert" className="mt-4 rounded-lg border border-[rgba(254,44,85,0.28)] bg-[rgba(254,44,85,0.08)] px-3 py-2.5 text-[13px] text-[#FE2C55]">
+                {error}
+              </div>
+            )}
             <div className="mt-5 flex gap-3">
               <button onClick={() => setShowConfirm(false)} className="dq-btn dq-btn-outline flex-1">取消</button>
               <button onClick={handleSubmit} disabled={loading} className="dq-btn dq-btn-primary flex-1">
