@@ -65,6 +65,7 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
   const [cartAdding, setCartAdding] = useState(false);
   const [cartAdded, setCartAdded] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [lastGrab, setLastGrab] = useState<{ quantity: number; total: number } | null>(null);
 
   const loadCoupon = useCallback(async () => {
     const [couponRes, sessionRes] = await Promise.all([
@@ -150,6 +151,7 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        setLastGrab({ quantity, total: Number(coupon?.price || 0) * quantity });
         setGrabSuccess(true);
         setMsg('');
         setShowPaymentModal(false);
@@ -331,7 +333,9 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
               <div className="dq-card border-[#22CEE0]/40 bg-[#F2FAFA] p-5 text-center">
                 <CheckCircleIcon className="mx-auto mb-2 h-11 w-11 text-[#22CEE0]" />
                 <p className="text-base font-semibold text-[var(--ink)]">抢券成功！</p>
-                <p className="mt-1 text-[13px] text-[var(--ink-3)]">已支付 ¥{formatPrice(coupon.price * quantity)}，共 {quantity} 张，请前往订单查看</p>
+                <p className="mt-1 text-[13px] text-[var(--ink-3)]">
+                  已支付 ¥{formatPrice(lastGrab?.total ?? coupon.price * quantity)}，共 {lastGrab?.quantity ?? quantity} 张，请前往订单查看
+                </p>
                 <div className="mt-3 flex justify-center gap-2">
                   <button onClick={() => router.push('/profile/order')} className="dq-btn dq-btn-primary">查看订单</button>
                   <button onClick={() => router.push('/')} className="dq-btn dq-btn-outline">继续逛逛</button>

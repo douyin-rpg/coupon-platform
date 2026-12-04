@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import AdminListPagination from '@/components/admin/list-pagination';
 
 interface Order {
@@ -17,6 +17,14 @@ interface Order {
   users: { id: string; username: string; real_name: string } | null;
 }
 
+interface OrderGroup {
+  key: string;
+  items: Order[];
+  quantity: number;
+  totalAmount: number;
+  first: Order;
+}
+
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending_payment: { label: '待支付', color: 'dq-badge-gray' },
   pending_use: { label: '待使用', color: 'dq-badge-brand' },
@@ -29,7 +37,7 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [filter, setFilter] = useState<string>('all');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const pageSize = 50;
@@ -71,6 +79,32 @@ export default function AdminOrdersPage() {
     return () => clearInterval(timer);
   }, [autoRefresh, fetchOrders]);
 
+  /**
+   * 同一用户、同一张券、同一状态、同一批次（同一分钟内）的明细合并成一条展示，
+   * 显示「抢购了多少张」；展开后仍可查看每张券的核销码。
+   */
+  const groups = useMemo<OrderGroup[]>(() => {
+    const map = new Map<string, OrderGroup>();
+    for (const order of orders) {
+      const minute = (order.created_at || '').slice(0, 16);
+      const key = `${order.user_id}|${order.coupon_id}|${order.status}|${order.payment_amount}|${minute}`;
+      const exists = map.get(key);
+      if (exists) {
+        exists.items.push(order);
+        exists.quantity += 1;
+        exists.totalAmount += Number(order.payment_amount) || 0;
+      } else {
+        map.set(key, {
+          key,
+          items: [order],
+          quantity: 1,
+          totalAmount: Number(order.payment_amount) || 0,
+          first: order,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [orders]);
 
   const formatTime = (iso: string | null) => {
     if (!iso) return '-';
@@ -88,7 +122,7 @@ export default function AdminOrdersPage() {
       <div className="admin-page-head">
         <div>
           <h1 className="admin-page-title">订单管理</h1>
-          <p className="admin-page-sub">查看全平台订单、支付金额与核销状态</p>
+          <p className="admin-page-sub">查看全平台订单、支付金额与核销状态（同批次多张已合并显示）</p>
         </div>
         <div className="admin-page-actions">
           <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--ink-3)]">
@@ -121,7 +155,9 @@ export default function AdminOrdersPage() {
       </div>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[var(--ink-4)]">按时间倒序展示，每页 {pageSize} 条最新数据（当前筛选 {total} 条）</p>
+        <p className="text-xs text-[var(--ink-4)]">
+          按时间倒序展示，每页 {pageSize} 条明细（当前筛选 {total} 条，合并为 {groups.length} 行）
+        </p>
         <label className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
           排序：
           <select value={sortKey} onChange={(e) => { setSortKey(e.target.value); setPage(1); }} className="dq-input h-8 w-auto py-0 text-xs">
@@ -138,15 +174,19 @@ export default function AdminOrdersPage() {
         {total === 0 ? (
           <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无订单</div>
         ) : (
-          orders.map((o) => {
+          groups.map((group) => {
+            const o = group.first;
             const couponInfo = o.coupons as unknown as { name: string; price: string; image_url: string | null } | null;
             const userInfo = o.users as unknown as { username: string; real_name: string } | null;
             const st = STATUS_MAP[o.status] || { label: o.status, color: 'dq-badge-gray' };
-            const isExpanded = expandedId === o.id;
+            const isExpanded = expandedGroup === group.key;
 
             return (
-              <div key={o.id} className="dq-card overflow-hidden">
-                <div className="cursor-pointer p-4 transition-colors hover:bg-[var(--surface-3)]" onClick={() => setExpandedId(isExpanded ? null : o.id)}>
+              <div key={group.key} className="dq-card overflow-hidden">
+                <div
+                  className="cursor-pointer p-4 transition-colors hover:bg-[var(--surface-3)]"
+                  onClick={() => setExpandedGroup(isExpanded ? null : group.key)}
+                >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--brand-soft)]">
@@ -167,7 +207,14 @@ export default function AdminOrdersPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-[15px] font-semibold text-[var(--price)]">¥{parseFloat(o.payment_amount).toLocaleString('zh-CN')}</span>
+                      {group.quantity > 1 && (
+                        <span className="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand)]">
+                          共 {group.quantity} 张
+                        </span>
+                      )}
+                      <span className="text-[15px] font-semibold text-[var(--price)]">
+                        ¥{group.totalAmount.toLocaleString('zh-CN')}
+                      </span>
                       <span className={`dq-badge ${st.color}`}>{st.label}</span>
                       <svg className={`h-4 w-4 text-[var(--ink-4)] transition-transform ${isExpanded ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
@@ -178,34 +225,42 @@ export default function AdminOrdersPage() {
 
                 {isExpanded && (
                   <div className="border-t border-[var(--hairline)] px-4 pb-4 pt-3">
-                    <div className="rounded-xl bg-[var(--surface-2)] p-4">
-                      <div className="grid grid-cols-2 gap-3 text-sm">
-                        <div>
-                          <span className="text-xs text-[var(--ink-4)]">订单编号</span>
-                          <p className="mt-0.5 font-mono text-xs font-medium">{formatOrderId(o.id)}</p>
+                    <div className="space-y-2">
+                      {group.items.map((item, index) => (
+                        <div key={item.id} className="rounded-xl bg-[var(--surface-2)] p-3">
+                          <div className="mb-2 text-xs font-medium text-[var(--ink-3)]">
+                            第 {index + 1} 张 · {parseFloat(item.payment_amount).toLocaleString('zh-CN')} 元
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                            <div>
+                              <span className="text-xs text-[var(--ink-4)]">订单编号</span>
+                              <p className="mt-0.5 font-mono text-xs font-medium">{formatOrderId(item.id)}</p>
+                            </div>
+                            <div>
+                              <span className="text-xs text-[var(--ink-4)]">核销码</span>
+                              <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--brand)]">{item.verification_code || '-'}</p>
+                            </div>
+                            <div>
+                              <span className="text-xs text-[var(--ink-4)]">状态</span>
+                              <p className="mt-0.5"><span className={`dq-badge ${st.color}`}>{st.label}</span></p>
+                            </div>
+                            <div>
+                              <span className="text-xs text-[var(--ink-4)]">下单时间</span>
+                              <p className="mt-0.5 font-mono text-xs">{formatTime(item.created_at)}</p>
+                            </div>
+                            <div>
+                              <span className="text-xs text-[var(--ink-4)]">支付时间</span>
+                              <p className="mt-0.5 font-mono text-xs">{formatTime(item.paid_at)}</p>
+                            </div>
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-xs text-[var(--ink-4)]">支付金额</span>
-                          <p className="mt-0.5 font-semibold text-[var(--price)]">¥{parseFloat(o.payment_amount).toLocaleString('zh-CN')}</p>
-                        </div>
-                        <div>
-                          <span className="text-xs text-[var(--ink-4)]">核销码</span>
-                          <p className="mt-0.5 font-mono font-semibold text-[var(--brand)]">{o.verification_code || '-'}</p>
-                        </div>
-                        <div>
-                          <span className="text-xs text-[var(--ink-4)]">状态</span>
-                          <p className="mt-0.5"><span className={`dq-badge ${st.color}`}>{st.label}</span></p>
-                        </div>
-                        <div>
-                          <span className="text-xs text-[var(--ink-4)]">下单时间</span>
-                          <p className="mt-0.5 font-mono text-xs">{formatTime(o.created_at)}</p>
-                        </div>
-                        <div>
-                          <span className="text-xs text-[var(--ink-4)]">支付时间</span>
-                          <p className="mt-0.5 font-mono text-xs">{formatTime(o.paid_at)}</p>
-                        </div>
-                      </div>
+                      ))}
                     </div>
+                    {group.quantity > 1 && (
+                      <p className="mt-2 text-right text-xs text-[var(--ink-4)]">
+                        共 {group.quantity} 张，合计 ¥{group.totalAmount.toLocaleString('zh-CN')}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

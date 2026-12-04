@@ -45,21 +45,17 @@ export default function BackPage() {
     if (!payPassword) { setError('请输入支付密码'); return; }
     setLoading(true); setError('');
     try {
-      for (const id of selectedIds) {
-        const res = await fetch('/api/redemption/apply', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userCouponId: id, paymentPassword: payPassword }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          setError(data.error || '操作失败');
-          break;
-        }
+      const res = await fetch('/api/redemption/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userCouponIds: selectedIds, paymentPassword: payPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setError(data.error || '操作失败');
+        return;
       }
-      if (!error) {
-        alert('申请回收成功！等待后台审核');
-      }
+      alert(data.message || '申请回收成功！等待后台审核');
       setPayPassword('');
       setSelectedIds([]);
       fetchCoupons();
@@ -70,6 +66,11 @@ export default function BackPage() {
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  };
+
+  const toggleSelectAll = () => {
+    const ids = filtered.map(o => o.id);
+    setSelectedIds(prev => (prev.length === ids.length ? [] : ids));
   };
 
   const selectedTotal = filtered.filter(o => selectedIds.includes(o.id)).reduce((s, o) => s + o.coupon_price, 0);
@@ -105,6 +106,21 @@ export default function BackPage() {
           );
         })}
       </div>
+
+      {activeTab === 'pending_use' && filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-white px-4 py-3 text-[13px]">
+          <span className="text-[var(--ink-3)]">
+            共 <span className="font-semibold text-[var(--ink)]">{filtered.length}</span> 张待回兑 · 已选{' '}
+            <span className="font-semibold text-[var(--brand)]">{selectedIds.length}</span> 张
+          </span>
+          <button
+            onClick={toggleSelectAll}
+            className="rounded-full border border-[var(--brand)]/30 px-3 py-1 text-xs font-medium text-[var(--brand)] transition-colors hover:bg-[var(--brand-soft)]"
+          >
+            {selectedIds.length === filtered.length ? '取消全选' : '全选'}
+          </button>
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <div className="dq-card px-6 py-16 text-center">
@@ -170,7 +186,7 @@ export default function BackPage() {
                 </div>
               )}
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[13px] text-[var(--ink-3)]">已选 {selectedIds.length} 件</span>
+                <span className="text-[13px] text-[var(--ink-3)]">已选 {selectedIds.length} 张</span>
                 <span className="text-[13px] text-[var(--ink-3)]">
                   合计：
                   <span className="ml-1 font-semibold tabular-nums text-[var(--brand)]">¥{selectedTotal.toLocaleString('zh-CN')}</span>
