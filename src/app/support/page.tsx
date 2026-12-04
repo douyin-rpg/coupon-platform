@@ -703,8 +703,10 @@ export default function SupportPage() {
 
           {/* 系统欢迎语 */}
           <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] ring-1 ring-white/40">
-              <MusicIcon className="h-4 w-4 text-white" filled />
+            <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-gray-200">
+              {/* 系统/欢迎消息统一使用抖音图标头像 */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/favicon.png" alt="抖音客服" className="h-full w-full object-cover" />
             </div>
             <div className="max-w-[82%] rounded-2xl rounded-tl-md border border-gray-100 bg-white px-4 py-3 text-[13.5px] leading-6 text-gray-600 shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
               <div className="whitespace-pre-wrap">

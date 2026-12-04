@@ -560,10 +560,10 @@ export async function listMessagesBefore(
   return ((data as ChatMessage[]) || []).reverse();
 }
 
-/** 关闭超过 24 小时无消息的 open 会话，避免列表无限增长 */
+/** 关闭超过 30 分钟无消息的 open 会话（用户要求：对话 30 分钟自动结束） */
 export async function closeStaleConversations(userId?: string): Promise<void> {
   const supabase = getSupabaseAdminClient();
-  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const cutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   let query = supabase
     .from('chat_conversations')
     .update({

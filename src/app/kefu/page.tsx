@@ -172,6 +172,9 @@ export default function KefuWorkbenchPage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historySender, setHistorySender] = useState<'all' | 'user' | 'admin'>('all');
   const [historyRange, setHistoryRange] = useState<'all' | 'today' | '7d' | '30d'>('all');
+  const [historyCustomers, setHistoryCustomers] = useState<ConversationItem[]>([]);
+  const [historyCustomerStatus, setHistoryCustomerStatus] = useState<'all' | 'open' | 'closed'>('all');
+  const [historyCustomersLoading, setHistoryCustomersLoading] = useState(false);
   const [notifications, setNotifications] = useState<{ id: string; type: string; title: string; content: string; is_read: boolean; created_at: string }[]>([]);
   const [notifUnread, setNotifUnread] = useState(0);
   const [showStats, setShowStats] = useState(false);
@@ -284,6 +287,21 @@ export default function KefuWorkbenchPage() {
       setAutoReplies(settings.auto_replies?.length ? settings.auto_replies : DEFAULT_AUTO_REPLIES);
     }
   }, [showSettings, settings.auto_replies]);
+
+  const fetchHistoryCustomers = useCallback(async (status: 'all' | 'open' | 'closed' = 'all') => {
+    setHistoryCustomersLoading(true);
+    try {
+      const res = await fetch(`/api/admin/support?status=${status}`);
+      if (res.ok) {
+        const data = await res.json();
+        setHistoryCustomers(data.conversations || []);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setHistoryCustomersLoading(false);
+    }
+  }, []);
 
   const fetchHistory = useCallback(
     async (
@@ -1314,9 +1332,9 @@ export default function KefuWorkbenchPage() {
             {/* 消息记录 */}
             <button
               onClick={() => {
-                setLeftPanel('history');
-                if (!historyResults.length) void fetchHistory(historyKeyword, historySender, historyRange);
-              }}
+                  setLeftPanel('history');
+                  void fetchHistoryCustomers(historyCustomerStatus);
+                }}
               className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all relative ${
                 leftPanel === 'history'
                   ? 'bg-gradient-to-br from-[#00D4FF] to-[#7B61FF] text-white shadow-lg shadow-[#7B61FF]/30'
@@ -1528,23 +1546,23 @@ export default function KefuWorkbenchPage() {
                 <h2 className="text-[13px] font-bold text-gray-800 flex items-center gap-1.5">
                   <ChatIcon className="w-4 h-4 text-[#1890FF]" /> 消息记录
                 </h2>
-                <span className="text-[10px] text-gray-300">{historyResults.length} 条</span>
+                <span className="text-[10px] text-gray-300">{historyCustomers.length} 位客户</span>
               </div>
               <div className="flex items-center justify-between border-b border-gray-100 px-3 py-2">
                 <div className="flex items-center gap-1">
                   {([
-                    { key: 'all', label: '全部' },
-                    { key: 'user', label: '用户' },
-                    { key: 'admin', label: '客服' },
+                    { key: 'all', label: '全部客户' },
+                    { key: 'open', label: '进行中' },
+                    { key: 'closed', label: '已结束' },
                   ] as const).map(tab => (
                     <button
                       key={tab.key}
                       onClick={() => {
-                        setHistorySender(tab.key);
-                        void fetchHistory(historyKeyword, tab.key, historyRange);
+                        setHistoryCustomerStatus(tab.key);
+                        void fetchHistoryCustomers(tab.key);
                       }}
                       className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${
-                        historySender === tab.key
+                        historyCustomerStatus === tab.key
                           ? 'bg-[#1890FF] font-medium text-white'
                           : 'text-gray-400 hover:bg-gray-50'
                       }`}
@@ -1553,91 +1571,60 @@ export default function KefuWorkbenchPage() {
                     </button>
                   ))}
                 </div>
-                <select
-                  value={historyRange}
-                  onChange={e => {
-                    const next = e.target.value as 'all' | 'today' | '7d' | '30d';
-                    setHistoryRange(next);
-                    void fetchHistory(historyKeyword, historySender, next);
-                  }}
-                  className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-500 outline-none focus:border-[#1890FF]"
-                >
-                  <option value="all">全部时间</option>
-                  <option value="today">今天</option>
-                  <option value="7d">近 7 天</option>
-                  <option value="30d">近 30 天</option>
-                </select>
               </div>
               <div className="px-3 py-2.5 border-b border-gray-100">
-                <div className="flex items-center gap-1.5">
-                  <div className="flex flex-1 items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-2.5 py-1.5 focus-within:border-[#1890FF]/50 focus-within:bg-white">
-                    <SearchIcon className="w-3.5 h-3.5 text-gray-300" />
-                    <input
-                      value={historyKeyword}
-                      onChange={e => setHistoryKeyword(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') void fetchHistory(historyKeyword, historySender, historyRange);
-                      }}
-                      placeholder="搜索聊天内容"
-                      className="flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-gray-300"
-                    />
-                  </div>
-                  <button
-                    onClick={() => void fetchHistory(historyKeyword, historySender, historyRange)}
-                    className="rounded-lg bg-[#1890FF] px-2.5 py-1.5 text-[11px] text-white hover:bg-[#0f7ae5]"
-                  >
-                    搜索
-                  </button>
+                <div className="flex items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-2.5 py-1.5 focus-within:border-[#1890FF]/50 focus-within:bg-white">
+                  <SearchIcon className="w-3.5 h-3.5 text-gray-300" />
+                  <input
+                    value={historyKeyword}
+                    onChange={e => setHistoryKeyword(e.target.value)}
+                    placeholder="搜索客户昵称 / IP / 最后消息"
+                    className="flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-gray-300"
+                  />
                 </div>
               </div>
               <div className="flex-1 overflow-y-auto">
-                {historyLoading && <p className="py-8 text-center text-[11.5px] text-gray-300">搜索中…</p>}
-                {!historyLoading && historyResults.length === 0 && (
-                  <p className="py-10 text-center text-[11.5px] text-gray-300">没有匹配的消息</p>
+                {historyCustomersLoading && <p className="py-8 text-center text-[11.5px] text-gray-300">加载客户中…</p>}
+                {!historyCustomersLoading && historyCustomers.length === 0 && (
+                  <p className="py-10 text-center text-[11.5px] text-gray-300">暂无客户记录</p>
                 )}
-                {(() => {
-                  const groups: { label: string; items: typeof historyResults }[] = [];
-                  const today = new Date().toDateString();
-                  const yesterday = new Date(Date.now() - 86400000).toDateString();
-                  historyResults.forEach(item => {
-                    const d = new Date(item.createdAt);
-                    const label =
-                      d.toDateString() === today
-                        ? '今天'
-                        : d.toDateString() === yesterday
-                          ? '昨天'
-                          : `${d.getMonth() + 1}/${d.getDate()}`;
-                    const group = groups.find(g => g.label === label);
-                    if (group) group.items.push(item);
-                    else groups.push({ label, items: [item] });
-                  });
-                  return groups.map(group => (
-                    <div key={group.label}>
-                      <div className="bg-gray-50/70 px-4 py-1 text-[10px] text-gray-400">{group.label}</div>
-                      {group.items.map(item => (
-                        <button
-                          key={item.id}
-                          onClick={() => {
-                            selectConversation(item.conversationId);
-                            setLeftPanel('conversations');
-                          }}
-                          className="w-full border-b border-gray-50 px-4 py-2.5 text-left hover:bg-gray-50"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-medium text-gray-600 truncate">{item.userName}</span>
-                            <span className="text-[9.5px] text-gray-300 flex-shrink-0">{formatTime(item.createdAt)}</span>
-                          </div>
-                          <p className="mt-0.5 truncate text-[11.5px] text-gray-500">
-                            <span className={`mr-1 text-[10px] ${item.sender === 'admin' ? 'text-[#1890FF]' : 'text-emerald-600'}`}>
-                              {item.sender === 'admin' ? '[客服]' : '[用户]'}
+                {!historyCustomersLoading && historyCustomers
+                  .filter(c => {
+                    const kw = historyKeyword.trim().toLowerCase();
+                    if (!kw) return true;
+                    const name = (c.users?.real_name || c.users?.username || '').toLowerCase();
+                    return name.includes(kw) || (c.visitor_ip || '').toLowerCase().includes(kw) || (c.last_message || '').toLowerCase().includes(kw);
+                  })
+                  .map(c => {
+                    const name = c.users?.real_name || c.users?.username || '访客';
+                    const online = c.status === 'open';
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => {
+                          selectConversation(c.id);
+                          setLeftPanel('conversations');
+                        }}
+                        className="flex w-full items-start gap-3 border-b border-gray-50 px-4 py-3 text-left transition-colors hover:bg-gray-50"
+                      >
+                        <span className={`mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-white ${online ? 'bg-gradient-to-br from-[#00D4FF] to-[#1890FF]' : 'bg-gray-300'}`}>
+                          {name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[12px] font-medium text-gray-700">{name}</span>
+                            <span className="flex-shrink-0 text-[9.5px] text-gray-300">{c.last_message_at ? formatTime(c.last_message_at) : formatTime(c.updated_at)}</span>
+                          </span>
+                          <span className="mt-1 flex items-center justify-between gap-2">
+                            <span className="truncate text-[11px] text-gray-400">{c.last_message || '暂无消息'}</span>
+                            <span className={`flex-shrink-0 rounded-full px-1.5 py-px text-[9px] ${online ? 'bg-emerald-50 text-emerald-600' : 'bg-gray-100 text-gray-400'}`}>
+                              {online ? '进行中' : '已结束'}
                             </span>
-                            {item.content}
-                          </p>
-                        </button>
-                      ))}
-                    </div>
-                  ));
-                })()}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
             </>
           ) : leftPanel === 'notifications' ? (
