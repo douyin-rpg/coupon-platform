@@ -561,9 +561,14 @@ export async function listMessagesBefore(
 }
 
 /** 关闭超过 30 分钟无消息的 open 会话（用户要求：对话 30 分钟自动结束） */
+let lastStaleCloseAt = 0;
 export async function closeStaleConversations(userId?: string): Promise<void> {
+  // 客服/用户端每次拉列表都会调用；限制为每分钟最多一次，避免高频 UPDATE 拖慢接口
+  const now = Date.now();
+  if (now - lastStaleCloseAt < 60_000) return;
+  lastStaleCloseAt = now;
   const supabase = getSupabaseAdminClient();
-  const cutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const cutoff = new Date(now - 30 * 60 * 1000).toISOString();
   let query = supabase
     .from('chat_conversations')
     .update({

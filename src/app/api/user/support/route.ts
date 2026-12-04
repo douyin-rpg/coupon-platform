@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
 
     const ip = getClientIp(request);
     const ua = getUa(request);
-    await closeStaleConversations(userId);
+    void closeStaleConversations(userId);
     const conversation = await getOrCreateConversation(userId, { ip, ua });
     if (!conversation) {
       return NextResponse.json({ error: '创建会话失败' }, { status: 500 });

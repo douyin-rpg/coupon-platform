@@ -130,7 +130,7 @@ export default function KefuWorkbenchPage() {
   // ── 会话列表 ──
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'open' | 'closed' | 'pending'>('open');
+  const [filter, setFilter] = useState<'all' | 'open' | 'closed' | 'pending'>('all');
   const [keyword, setKeyword] = useState('');
   const [unreadTotal, setUnreadTotal] = useState(0);
 
@@ -180,6 +180,9 @@ export default function KefuWorkbenchPage() {
   const [notifUnread, setNotifUnread] = useState(0);
   const [showStats, setShowStats] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const settingsInitRef = useRef(false);
+  const firstConversationsRef = useRef(true);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   // refs
@@ -222,10 +225,22 @@ export default function KefuWorkbenchPage() {
         setUnreadTotal(unread);
         if (data.settings) {
           setSettings(data.settings as SupportSettings);
+          if (!settingsInitRef.current) {
+            settingsInitRef.current = true;
+            const s = data.settings as SupportSettings;
+            setWorkStart(s.work_start || '09:00');
+            setWorkEnd(s.work_end || '23:00');
+            setGreeting(s.auto_greeting || '');
+          }
         }
       }
     } catch {
       // ignore
+    } finally {
+      if (firstConversationsRef.current) {
+        firstConversationsRef.current = false;
+        setInitialLoading(false);
+      }
     }
   }, [filter]);
 
@@ -588,7 +603,7 @@ export default function KefuWorkbenchPage() {
           return;
         }
         if (msg.type === 'chat:message') {
-          const p = (msg.payload || {}) as { conversation: ConversationItem; message: ChatMessage };
+          const p = (msg.payload || {}) as { conversation: ConversationItem; message: ChatMessage; clientMsgId?: string };
           if (p.conversation) {
             setConversations(prev => {
               const exists = prev.some(c => c.id === p.conversation.id);
@@ -622,9 +637,10 @@ export default function KefuWorkbenchPage() {
             }
           }
           if (activeRef.current === p.conversation.id) {
-            setMessages(prev =>
-              prev.some(m => m.id === p.message?.id) ? prev : [...prev, p.message],
-            );
+            setMessages(prev => {
+              const withoutLocal = p.clientMsgId ? prev.filter(m => m.id !== `local-${p.clientMsgId}`) : prev;
+              return withoutLocal.some(m => m.id === p.message?.id) ? withoutLocal : [...withoutLocal, p.message];
+            });
             setActiveConv(p.conversation || null);
             scrollToBottom();
           }
@@ -675,33 +691,21 @@ export default function KefuWorkbenchPage() {
     };
   }, [scrollToBottom]);
 
-  // 初始化
+  // 初始化：会话与通知并行加载；话术库等打开面板时再加载，减少首屏请求
   useEffect(() => {
     fetchConversations();
-    fetchQuickReplies();
     fetchNotifications();
     const prefs = getSoundPrefs();
     setSoundOn(prefs.enabled);
     soundOnRef.current = prefs.enabled;
-    // 首次加载完成后同步一次表单值（用于设置弹窗），此后由 WS/保存事件更新
-    (async () => {
-      try {
-        const res = await fetch('/api/admin/support?status=all');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.settings) {
-            const s = data.settings as SupportSettings;
-            setSettings(s);
-            setWorkStart(s.work_start || '09:00');
-            setWorkEnd(s.work_end || '23:00');
-            setGreeting(s.auto_greeting || '');
-          }
-        }
-      } catch {
-        // ignore
-      }
-    })();
-  }, [fetchConversations, fetchQuickReplies]);
+  }, [fetchConversations, fetchNotifications]);
+
+  // 打开话术面板时才拉取话术库（150 条，避免首屏加载过重）
+  useEffect(() => {
+    if (leftPanel === 'quickreplies' && quickReplies.length === 0) {
+      void fetchQuickReplies();
+    }
+  }, [leftPanel, quickReplies.length, fetchQuickReplies]);
 
   // 提示音开关
   const toggleSound = () => {
@@ -831,14 +835,35 @@ export default function KefuWorkbenchPage() {
     };
   }, [connected, realtimeConnected, fetchConversations, loadMessages]);
 
-  // 发送
+  // 发送（文本先本地乐观显示，WS 回执后用 clientMsgId 去重）
   const sendContent = useCallback(
-    async (content: string, msgType: 'text' | 'image' = 'text', imageUrl?: string) => {
+    async (
+      content: string,
+      msgType: 'text' | 'image' = 'text',
+      imageUrl?: string,
+      options?: { clientMsgId?: string; skipOptimistic?: boolean },
+    ) => {
       if (!content || !activeId) return;
+      const clientMsgId = options?.clientMsgId || `c${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
+      const localId = `local-${clientMsgId}`;
+      if (msgType === 'text' && !options?.skipOptimistic) {
+        const optimistic: ChatMessage = {
+          id: localId,
+          conversation_id: activeId,
+          sender: 'admin',
+          content,
+          is_read: false,
+          created_at: new Date().toISOString(),
+          msg_type: 'text',
+          image_url: null,
+        };
+        setMessages(prev => [...prev, optimistic]);
+        scrollToBottom();
+      }
       if (connRef.current && connRef.current.readyState === WebSocket.OPEN) {
         connRef.current.send({
           type: 'chat:send',
-          payload: { conversationId: activeId, content, msgType, imageUrl },
+          payload: { conversationId: activeId, content, msgType, imageUrl, clientMsgId },
         });
         return;
       }
@@ -850,7 +875,10 @@ export default function KefuWorkbenchPage() {
         });
         if (res.ok) {
           const data = await res.json();
-          setMessages(prev => (prev.some(m => m.id === data.message?.id) ? prev : [...prev, data.message]));
+          setMessages(prev => {
+            const withoutLocal = prev.filter(m => m.id !== localId);
+            return withoutLocal.some(m => m.id === data.message?.id) ? withoutLocal : [...withoutLocal, data.message];
+          });
           setConversations(prev => prev.map(c => (c.id === activeId ? data.conversation || c : c)));
           scrollToBottom();
         }
@@ -896,8 +924,9 @@ export default function KefuWorkbenchPage() {
       } catch {
         // 上传失败退回 dataURL
       }
+      const clientMsgId = `c${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
       const optimistic: ChatMessage = {
-        id: `local-${Date.now()}`,
+        id: `local-${clientMsgId}`,
         conversation_id: activeId,
         sender: 'admin',
         content: '[图片]',
@@ -908,7 +937,7 @@ export default function KefuWorkbenchPage() {
       };
       setMessages(prev => [...prev, optimistic]);
       scrollToBottom();
-      await sendContent('[图片]', 'image', imageKey);
+      await sendContent('[图片]', 'image', imageKey, { clientMsgId, skipOptimistic: true });
     } catch {
       // ignore
     } finally {
@@ -1766,7 +1795,20 @@ export default function KefuWorkbenchPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto pb-2">
-            {filtered.length === 0 && (
+            {initialLoading && (
+              <div className="space-y-1 px-4 py-3 animate-pulse">
+                {[0, 1, 2, 3, 4].map(i => (
+                  <div key={i} className="flex items-center gap-3 py-3">
+                    <div className="h-8 w-8 flex-shrink-0 rounded-full bg-gray-100" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="h-2.5 w-1/3 rounded bg-gray-100" />
+                      <div className="h-2 w-3/4 rounded bg-gray-50" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {!initialLoading && filtered.length === 0 && (
               <div className="py-12 text-center">
                 <div className="mx-auto w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center mb-3">
                   <HeadphoneIcon className="w-5 h-5 text-gray-300" />
@@ -1775,7 +1817,7 @@ export default function KefuWorkbenchPage() {
               </div>
             )}
             {/* 分组：排队中（有未读）/ 我的对话（已读进行中）/ 访问中（已结束） */}
-            {(() => {
+            {!initialLoading && (() => {
               const waiting = filtered.filter(c => c.status === 'open' && (c.unread_admin || 0) > 0);
               const mine = filtered.filter(c => c.status === 'open' && !((c.unread_admin || 0) > 0));
               const closed = filtered.filter(c => c.status === 'closed');

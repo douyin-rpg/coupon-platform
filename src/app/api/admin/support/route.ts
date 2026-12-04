@@ -82,7 +82,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ conversation, messages: resolvedMessages, user: user || null, customer, device });
     }
 
-    await closeStaleConversations();
+    // 后台异步关闭过期会话，避免每次拉列表都被 UPDATE 拖慢
+    void closeStaleConversations();
     const status = request.nextUrl.searchParams.get('status') || 'all';
     const conversations =
       status === 'open'
