@@ -35,7 +35,21 @@ export default function CartPage() {
       const res = await fetch("/api/user/cart");
       if (res.ok) {
         const data = await res.json();
-        setItems(data.items || []);
+        // 接口返回的是嵌套 coupons 对象，这里统一拍平成前端使用的字段
+        const mapped = (data.items || []).map((item: Record<string, unknown>) => {
+          const coupon = (item.coupons || {}) as Record<string, unknown>;
+          return {
+            id: String(item.id || ""),
+            coupon_id: String(item.coupon_id || coupon.id || ""),
+            quantity: Number(item.quantity || 1),
+            created_at: String(item.created_at || ""),
+            coupon_name: String(coupon.name || "优惠券"),
+            coupon_price: Number(coupon.price ?? 0),
+            coupon_image: typeof coupon.image_url === "string" ? coupon.image_url : null,
+            coupon_remaining: Number(coupon.remaining_quantity ?? 0),
+          } as CartItem;
+        });
+        setItems(mapped);
       }
     } catch { /* ignore */ }
     setLoading(false);
