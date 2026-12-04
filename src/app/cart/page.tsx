@@ -50,7 +50,7 @@ export default function CartPage() {
           } as CartItem;
         });
         setItems(mapped);
-        setSelectedIds(new Set(mapped.map((i) => i.id)));
+        setSelectedIds(new Set(mapped.map((i: CartItem) => i.id)));
       }
     } catch { /* ignore */ }
     setLoading(false);
