@@ -86,8 +86,7 @@ export default function AdminOrdersPage() {
   const groups = useMemo<OrderGroup[]>(() => {
     const map = new Map<string, OrderGroup>();
     for (const order of orders) {
-      const minute = (order.created_at || '').slice(0, 16);
-      const key = `${order.user_id}|${order.coupon_id}|${order.status}|${order.payment_amount}|${minute}`;
+      const key = `${order.user_id}|${order.coupon_id}|${order.status}|${order.payment_amount}`;
       const exists = map.get(key);
       if (exists) {
         exists.items.push(order);

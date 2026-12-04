@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
     const reply = await createQuickReply({
       content,
       category: (body?.category || '通用').toString().slice(0, 50),
+      title: (body?.title || '').toString().slice(0, 50),
       sort_order: Number(body?.sort_order) || 0,
     });
     if (!reply) {

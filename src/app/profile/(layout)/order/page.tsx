@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback, Fragment } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { ChevronRightIcon, CopyIcon, CouponIcon, CreditCardIcon } from '@/components/icons';
 
 import { PageHeader } from '@/components/profile/ui';
+
 interface UserCoupon {
   id: string;
   coupon_id: string;
@@ -15,6 +16,14 @@ interface UserCoupon {
   created_at: string;
   verification_code: string | null;
   paid_at: string | null;
+}
+
+interface CouponGroup {
+  key: string;
+  items: UserCoupon[];
+  first: UserCoupon;
+  quantity: number;
+  total: number;
 }
 
 const CYAN_BADGE = 'dq-badge bg-[#22CEE0]/10 text-[#0B7F8C]';
@@ -49,50 +58,52 @@ export default function OrderPage() {
   const [coupons, setCoupons] = useState<UserCoupon[]>([]);
   const [activeTab, setActiveTab] = useState('all');
   const [payPassword, setPayPassword] = useState('');
-  const [applyingId, setApplyingId] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [applyingKey, setApplyingKey] = useState<string | null>(null);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   const fetchCoupons = useCallback(() => {
     if (!user) return;
-    fetch('/api/user/coupons').then(r => r.json()).then(d => setCoupons(d.coupons || [])).catch(() => {});
+    fetch('/api/user/coupons')
+      .then(r => r.json())
+      .then(d => {
+        const mapped: UserCoupon[] = (d.coupons || []).map((o: Record<string, unknown>) => ({
+          id: String(o.id || ''),
+          coupon_id: String(o.coupon_id || ''),
+          coupon_name: String(o.coupon_name || '优惠券'),
+          coupon_price: Number(o.coupon_price ?? 0),
+          coupon_image: typeof o.coupon_image === 'string' ? o.coupon_image : null,
+          status: String(o.status || ''),
+          created_at: String(o.created_at || ''),
+          verification_code: typeof o.verification_code === 'string' ? o.verification_code : null,
+          paid_at: typeof o.paid_at === 'string' ? o.paid_at : null,
+        }));
+        setCoupons(mapped);
+      })
+      .catch(() => {});
   }, [user]);
 
   useEffect(fetchCoupons, [fetchCoupons]);
 
   const filtered = activeTab === 'all' ? coupons : coupons.filter(o => o.status === activeTab);
 
-  const handleApplyRedeem = async (couponId: string) => {
-    if (!payPassword) { setError('请输入支付密码'); return; }
-    setApplyingId(couponId);
-    setError('');
-    try {
-      const res = await fetch('/api/redemption/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userCouponId: couponId, paymentPassword: payPassword }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        alert('申请回收成功！等待后台审核');
-        setPayPassword('');
-        setApplyingId(null);
-        fetchCoupons();
-        refreshUser();
+  // 同一张券 + 同一状态合并展示（例如 10000 元券 ×44 张只显示一行）
+  const groups = useMemo<CouponGroup[]>(() => {
+    const map = new Map<string, CouponGroup>();
+    for (const o of filtered) {
+      const key = `${o.coupon_id}|${o.status}|${o.coupon_price}`;
+      const exists = map.get(key);
+      if (exists) {
+        exists.items.push(o);
+        exists.quantity += 1;
+        exists.total += o.coupon_price;
       } else {
-        setError(data.error || '操作失败');
+        map.set(key, { key, items: [o], first: o, quantity: 1, total: o.coupon_price });
       }
-    } catch { setError('网络错误'); }
-    finally { setApplyingId(null); }
-  };
-
-  const handleCopyCode = (code: string, id: string) => {
-    navigator.clipboard.writeText(code).then(() => {
-      setCopiedCode(id);
-      setTimeout(() => setCopiedCode(null), 2000);
-    }).catch(() => {});
-  };
+    }
+    return Array.from(map.values());
+  }, [filtered]);
 
   const getStatusInfo = (status: string) => STATUS_MAP[status] || { label: status, badge: 'dq-badge dq-badge-gray' };
 
@@ -103,51 +114,86 @@ export default function OrderPage() {
   };
 
   const formatOrderId = (id: string) => {
-    // Use last 12 chars for display
     const short = id.replace(/-/g, '').slice(-12).toUpperCase();
     return short.slice(0, 4) + '-' + short.slice(4, 8) + '-' + short.slice(8);
   };
 
-  const resetApply = () => { setApplyingId(null); setPayPassword(''); setError(''); };
+  const handleCopyCode = (code: string, id: string) => {
+    navigator.clipboard.writeText(code).then(() => {
+      setCopiedCode(id);
+      setTimeout(() => setCopiedCode(null), 2000);
+    }).catch(() => {});
+  };
 
-  const renderDetail = (o: UserCoupon) => (
+  const handleApplyGroup = async (group: CouponGroup) => {
+    if (!payPassword) { setError('请输入支付密码'); return; }
+    setApplyingKey(group.key);
+    setError('');
+    try {
+      const res = await fetch('/api/redemption/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userCouponIds: group.items.map(o => o.id), paymentPassword: payPassword }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        alert(data.message || `已申请回收 ${group.quantity} 张券`);
+        setPayPassword('');
+        setApplyingKey(null);
+        setExpandedKey(null);
+        fetchCoupons();
+        refreshUser();
+      } else {
+        setError(data.error || '操作失败');
+      }
+    } catch { setError('网络错误'); }
+  };
+
+  const resetApply = () => { setApplyingKey(null); setPayPassword(''); setError(''); };
+
+  const renderGroupDetail = (group: CouponGroup) => (
     <div className="space-y-3">
       <div className="rounded-[10px] border border-[var(--hairline)] bg-white p-4">
-        <div className="grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
-          <InfoRow label="订单编号">
-            <span className="font-mono text-xs">{formatOrderId(o.id)}</span>
-          </InfoRow>
-          <InfoRow label="下单时间">{formatTime(o.created_at)}</InfoRow>
-          <InfoRow label="支付金额">
-            <span className="font-semibold text-[var(--price)]">¥{o.coupon_price.toLocaleString('zh-CN')}</span>
-          </InfoRow>
-          <InfoRow label="支付时间">{formatTime(o.paid_at)}</InfoRow>
-          {o.verification_code && (
-            <div className="flex items-center justify-between gap-3 text-[13px] sm:col-span-2">
-              <span className="shrink-0 text-[var(--ink-3)]">核销码</span>
-              <span className="flex items-center gap-2">
-                <span className="rounded bg-[var(--brand-soft)] px-2 py-0.5 font-mono text-[13px] font-semibold tracking-wider text-[var(--brand)]">
-                  {o.verification_code}
-                </span>
-                <button
-                  onClick={(e) => { e.stopPropagation(); handleCopyCode(o.verification_code!, o.id); }}
-                  className="dq-btn dq-btn-ghost dq-btn-sm px-2"
-                >
-                  <CopyIcon className="w-3.5 h-3.5" />
-                  {copiedCode === o.id ? '已复制' : '复制'}
-                </button>
-              </span>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+          <span className="font-medium text-[var(--ink)]">
+            {group.first.coupon_name}
+            <span className="ml-2 rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[11px] text-[var(--brand)]">×{group.quantity} 张</span>
+          </span>
+          <span className="text-[var(--ink-3)]">
+            单价 ¥{group.first.coupon_price.toLocaleString('zh-CN')} · 合计
+            <span className="ml-1 font-semibold text-[var(--price)]">¥{group.total.toLocaleString('zh-CN')}</span>
+          </span>
+        </div>
+        <div className="space-y-2">
+          {group.items.map((o, index) => (
+            <div key={o.id} className="rounded-lg bg-[var(--surface-2)] p-3">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-4)]">
+                <span>第 {index + 1} 张 · {formatOrderId(o.id)}</span>
+                <span>{formatTime(o.created_at)}</span>
+              </div>
+              {o.verification_code ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[13px] font-semibold tracking-wider text-[var(--brand)]">{o.verification_code}</span>
+                  <button
+                    onClick={() => handleCopyCode(o.verification_code!, o.id)}
+                    className="dq-btn dq-btn-ghost dq-btn-sm px-2"
+                  >
+                    <CopyIcon className="h-3.5 w-3.5" />
+                    {copiedCode === o.id ? '已复制' : '复制'}
+                  </button>
+                </div>
+              ) : (
+                <span className="text-[12px] text-[var(--ink-4)]">暂无核销码</span>
+              )}
             </div>
-          )}
+          ))}
         </div>
       </div>
 
-      {o.status === 'pending_use' && (
-        applyingId === o.id ? (
+      {group.first.status === 'pending_use' && (
+        applyingKey === group.key ? (
           <div className="space-y-2">
-            {error && (
-              <div className="rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2 text-xs text-[var(--price)]">{error}</div>
-            )}
+            {error && <div className="rounded-lg border border-[var(--price)]/20 bg-[var(--price)]/5 px-3 py-2 text-xs text-[var(--price)]">{error}</div>}
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="password"
@@ -157,33 +203,33 @@ export default function OrderPage() {
                 maxLength={6}
                 className="dq-input max-w-[220px] text-center tracking-[0.3em]"
               />
-              <button onClick={() => handleApplyRedeem(o.id)} className="dq-btn dq-btn-primary">确认</button>
+              <button onClick={() => handleApplyGroup(group)} className="dq-btn dq-btn-primary">确认回收 {group.quantity} 张</button>
               <button onClick={resetApply} className="dq-btn dq-btn-ghost">取消</button>
             </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--hairline)] bg-white px-4 py-3">
-            <span className="text-xs text-[var(--ink-3)]">申请回收后需等待后台审核，审核结果将在本页状态中更新</span>
-            <button onClick={() => setApplyingId(o.id)} className="dq-btn dq-btn-primary dq-btn-sm">申请回收</button>
+            <span className="text-xs text-[var(--ink-3)]">可一次提交该批次全部 {group.quantity} 张券，审核结果在本页更新</span>
+            <button onClick={() => { setApplyingKey(group.key); setError(''); }} className="dq-btn dq-btn-primary dq-btn-sm">
+              申请回收 {group.quantity} 张
+            </button>
           </div>
         )
       )}
 
-      {o.status === 'pending_redemption' && (
+      {group.first.status === 'pending_redemption' && (
         <div className="flex items-center justify-between rounded-[10px] border border-[var(--hairline)] bg-white px-4 py-3">
           <span className="dq-badge dq-badge-brand">回收审核中</span>
           <span className="text-xs text-[var(--ink-3)]">等待处理...</span>
         </div>
       )}
-
-      {o.status === 'redeemed' && (
+      {group.first.status === 'redeemed' && (
         <div className="flex items-center justify-between rounded-[10px] border border-[var(--hairline)] bg-white px-4 py-3">
           <span className={CYAN_BADGE}>回收成功</span>
           <span className="text-xs text-[var(--ink-3)]">金额已返还</span>
         </div>
       )}
-
-      {o.status === 'redemption_rejected' && (
+      {group.first.status === 'redemption_rejected' && (
         <div className="flex items-center justify-between rounded-[10px] border border-[var(--hairline)] bg-white px-4 py-3">
           <span className="dq-badge dq-badge-red">回收被拒</span>
           <span className="text-xs text-[var(--ink-3)]">金额已退回</span>
@@ -194,15 +240,13 @@ export default function OrderPage() {
 
   return (
     <div className="space-y-5">
-      {/* 页头 */}
       <PageHeader
         breadcrumb={[{ label: '个人中心', href: '/profile' }, { label: '我的订单' }]}
         title="我的订单"
-        description="查看已抢购优惠券的核销码与回兑状态"
-        actions={<span className="dq-badge dq-badge-gray">共 {coupons.length} 笔</span>}
+        description="同一张券已按批次合并显示，展开可查看每张核销码"
+        actions={<span className="dq-badge dq-badge-gray">共 {coupons.length} 张 / {groups.length} 项</span>}
       />
 
-      {/* 状态筛选 */}
       <div className="flex gap-1.5 overflow-x-auto scrollbar-hide">
         {TAB_LIST.map(t => {
           const active = activeTab === t.key;
@@ -224,21 +268,21 @@ export default function OrderPage() {
         })}
       </div>
 
-      {filtered.length === 0 ? (
+      {groups.length === 0 ? (
         <div className="dq-card px-6 py-16 text-center">
           <CouponIcon className="mx-auto mb-3 h-12 w-12 text-[var(--ink-4)]" />
           <p className="text-[13px] text-[var(--ink-3)]">暂无订单</p>
         </div>
       ) : (
         <>
-          {/* 桌面端表格 */}
+          {/* 桌面端 */}
           <div className="dq-card hidden overflow-hidden md:block">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="bg-[var(--surface-2)] text-[13px] text-[var(--ink-3)]">
                     <th className="px-4 py-3 font-medium">优惠券</th>
-                    <th className="px-4 py-3 font-medium">订单编号</th>
+                    <th className="px-4 py-3 font-medium">数量</th>
                     <th className="px-4 py-3 font-medium">金额</th>
                     <th className="px-4 py-3 font-medium">状态</th>
                     <th className="px-4 py-3 font-medium">下单时间</th>
@@ -246,14 +290,15 @@ export default function OrderPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EEF2F7]">
-                  {filtered.map(o => {
+                  {groups.map(group => {
+                    const o = group.first;
                     const si = getStatusInfo(o.status);
-                    const expanded = expandedId === o.id;
+                    const expanded = expandedKey === group.key;
                     return (
-                      <Fragment key={o.id}>
+                      <FragmentRow key={group.key}>
                         <tr className="h-12 transition-colors hover:bg-[var(--surface-3)]">
                           <td className="px-4 py-2.5">
-                            <button className="flex items-center gap-2.5 text-left" onClick={() => setExpandedId(expanded ? null : o.id)}>
+                            <button className="flex items-center gap-2.5 text-left" onClick={() => setExpandedKey(expanded ? null : group.key)}>
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--surface-2)]">
                                 {o.coupon_image ? (
                                   // eslint-disable-next-line @next/next/no-img-element
@@ -262,29 +307,31 @@ export default function OrderPage() {
                                   <CreditCardIcon className="h-4 w-4 text-[var(--brand)]" />
                                 )}
                               </span>
-                              <span className="max-w-[200px] truncate font-medium text-[var(--ink)]">{o.coupon_name}</span>
+                              <span className="max-w-[220px] truncate font-medium text-[var(--ink)]">{o.coupon_name}</span>
                             </button>
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-xs text-[var(--ink-3)]">{formatOrderId(o.id)}</td>
-                          <td className="px-4 py-2.5 font-semibold tabular-nums text-[var(--price)]">¥{o.coupon_price.toLocaleString('zh-CN')}</td>
+                          <td className="px-4 py-2.5">
+                            <span className="rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-xs font-medium text-[var(--brand)]">×{group.quantity}</span>
+                          </td>
+                          <td className="px-4 py-2.5 font-semibold tabular-nums text-[var(--price)]">¥{group.total.toLocaleString('zh-CN')}</td>
                           <td className="px-4 py-2.5"><span className={si.badge}>{si.label}</span></td>
                           <td className="px-4 py-2.5 tabular-nums text-[var(--ink-3)]">{formatTime(o.created_at)}</td>
                           <td className="px-4 py-2.5">
                             <div className="flex items-center justify-end gap-1.5">
-                              {o.status === 'pending_use' && applyingId !== o.id && (
+                              {o.status === 'pending_use' && applyingKey !== group.key && (
                                 <button
-                                  onClick={() => { setExpandedId(o.id); setApplyingId(o.id); setError(''); }}
+                                  onClick={() => { setExpandedKey(group.key); setApplyingKey(group.key); setError(''); }}
                                   className="dq-btn dq-btn-primary dq-btn-sm"
                                 >
                                   申请回收
                                 </button>
                               )}
                               <button
-                                onClick={() => setExpandedId(expanded ? null : o.id)}
+                                onClick={() => setExpandedKey(expanded ? null : group.key)}
                                 className="dq-btn dq-btn-ghost dq-btn-sm"
                               >
                                 {expanded ? '收起' : '详情'}
-                                <ChevronRightIcon className={`w-4 h-4 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+                                <ChevronRightIcon className={`h-4 w-4 transition-transform ${expanded ? 'rotate-90' : ''}`} />
                               </button>
                             </div>
                           </td>
@@ -292,11 +339,11 @@ export default function OrderPage() {
                         {expanded && (
                           <tr>
                             <td colSpan={6} className="bg-[var(--surface-2)] px-4 py-4">
-                              {renderDetail(o)}
+                              {renderGroupDetail(group)}
                             </td>
                           </tr>
                         )}
-                      </Fragment>
+                      </FragmentRow>
                     );
                   })}
                 </tbody>
@@ -304,16 +351,17 @@ export default function OrderPage() {
             </div>
           </div>
 
-          {/* 移动端卡片 */}
+          {/* 移动端 */}
           <div className="space-y-3 md:hidden">
-            {filtered.map(o => {
+            {groups.map(group => {
+              const o = group.first;
               const si = getStatusInfo(o.status);
-              const expanded = expandedId === o.id;
+              const expanded = expandedKey === group.key;
               return (
-                <div key={o.id} className="dq-card overflow-hidden">
+                <div key={group.key} className="dq-card overflow-hidden">
                   <button
                     className="flex w-full items-center gap-3 p-4 text-left"
-                    onClick={() => setExpandedId(expanded ? null : o.id)}
+                    onClick={() => setExpandedKey(expanded ? null : group.key)}
                   >
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--surface-2)]">
                       {o.coupon_image ? (
@@ -330,7 +378,8 @@ export default function OrderPage() {
                       </span>
                       <span className="mt-1.5 flex items-center justify-between">
                         <span className="text-base font-semibold tabular-nums text-[var(--price)]">
-                          ¥{o.coupon_price.toLocaleString('zh-CN')}
+                          ¥{group.total.toLocaleString('zh-CN')}
+                          <span className="ml-1 text-xs font-normal text-[var(--ink-4)]">×{group.quantity} 张</span>
                         </span>
                         <ChevronRightIcon className={`h-4 w-4 text-[var(--ink-4)] transition-transform ${expanded ? 'rotate-90' : ''}`} />
                       </span>
@@ -339,17 +388,17 @@ export default function OrderPage() {
 
                   {expanded && (
                     <div className="border-t border-[var(--hairline)] bg-[var(--surface-2)] p-4">
-                      {renderDetail(o)}
+                      {renderGroupDetail(group)}
                     </div>
                   )}
 
-                  {!expanded && o.status === 'pending_use' && applyingId !== o.id && (
+                  {!expanded && o.status === 'pending_use' && applyingKey !== group.key && (
                     <div className="border-t border-[var(--hairline)] px-4 pb-4 pt-3">
                       <button
-                        onClick={() => { setExpandedId(o.id); setApplyingId(o.id); setError(''); }}
+                        onClick={() => { setExpandedKey(group.key); setApplyingKey(group.key); setError(''); }}
                         className="dq-btn dq-btn-primary w-full"
                       >
-                        申请回收
+                        申请回收 {group.quantity} 张
                       </button>
                     </div>
                   )}
@@ -361,4 +410,9 @@ export default function OrderPage() {
       )}
     </div>
   );
+}
+
+// 简单包装，避免 table 内出现多余 div
+function FragmentRow({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
 }

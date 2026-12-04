@@ -485,17 +485,24 @@ export async function listQuickReplies(): Promise<QuickReply[]> {
   return (data as QuickReply[]) || [];
 }
 
+const QUICK_REPLY_TITLE_SEP = '\u001F';
+
 export async function createQuickReply(input: {
   content: string;
   category?: string;
+  title?: string;
   sort_order?: number;
 }): Promise<QuickReply | null> {
   const supabase = getSupabaseAdminClient();
+  const category = input.category || '通用';
+  const encodedCategory = input.title?.trim()
+    ? `${category}${QUICK_REPLY_TITLE_SEP}${input.title.trim()}`
+    : category;
   const { data, error } = await supabase
     .from('quick_replies')
     .insert({
       content: input.content,
-      category: input.category || '通用',
+      category: encodedCategory,
       sort_order: input.sort_order ?? 0,
     })
     .select('*')

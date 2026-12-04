@@ -159,6 +159,9 @@ export default function KefuWorkbenchPage() {
   // ── 话术库 ──
   const [quickReplies, setQuickReplies] = useState<QuickReply[]>([]);
   const [newReplyContent, setNewReplyContent] = useState('');
+  const [newReplyTitle, setNewReplyTitle] = useState('');
+  const [quickReplyKeyword, setQuickReplyKeyword] = useState('');
+  const [collapsedReplyCats, setCollapsedReplyCats] = useState<Record<string, boolean>>({});
 
   // ── 左侧图标栏功能面板切换 ──
   const [leftPanel, setLeftPanel] = useState<'conversations' | 'quickreplies' | 'visitors' | 'history' | 'notifications'>('conversations');
@@ -509,10 +512,11 @@ export default function KefuWorkbenchPage() {
       const res = await fetch('/api/admin/quick-replies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content, category: '自定义' }),
+        body: JSON.stringify({ content, category: '自定义', title: newReplyTitle.trim() }),
       });
       if (res.ok) {
         setNewReplyContent('');
+        setNewReplyTitle('');
         fetchQuickReplies();
       }
     } catch {
@@ -916,8 +920,21 @@ export default function KefuWorkbenchPage() {
 
   const activeIsClosed = activeConv?.status === 'closed';
   const activeStatus = STATUS_META[settings.online] || STATUS_META.online;
-  const replyGroups = quickReplies.reduce<Record<string, QuickReply[]>>((acc, r) => {
-    (acc[r.category] = acc[r.category] || []).push(r);
+  const parseQuickReply = (r: QuickReply): { category: string; title: string } => {
+    const raw = r.category || '未分类';
+    const idx = raw.indexOf('\u001F');
+    if (idx >= 0) return { category: raw.slice(0, idx) || '未分类', title: raw.slice(idx + 1) };
+    return { category: raw, title: '' };
+  };
+  const qrKeyword = quickReplyKeyword.trim().toLowerCase();
+  const matchedQuickReplies = quickReplies.filter((r) => {
+    if (!qrKeyword) return true;
+    const { category, title } = parseQuickReply(r);
+    return (title + ' ' + r.content + ' ' + category).toLowerCase().includes(qrKeyword);
+  });
+  const replyGroups = matchedQuickReplies.reduce<Record<string, QuickReply[]>>((acc, r) => {
+    const { category } = parseQuickReply(r);
+    (acc[category] = acc[category] || []).push(r);
     return acc;
   }, {});
 
@@ -1365,69 +1382,97 @@ export default function KefuWorkbenchPage() {
         <aside className={`${activeId ? 'hidden sm:flex' : 'flex'} min-h-0 w-full sm:w-72 lg:w-80 flex-shrink-0 flex-col bg-white border-r border-gray-100`}>
           {leftPanel === 'quickreplies' ? (
             <>
-              {/* ═══ 快捷话术库面板 ═══ */}
-              <div className="px-4 pt-4 pb-3 border-b border-gray-100 flex items-center justify-between">
-                <h2 className="text-[13px] font-bold text-gray-800 flex items-center gap-1.5">
-                  <TagIcon className="w-4 h-4 text-[#1890FF]" /> 快捷话术库
-                </h2>
-                <span className="text-[10px] text-gray-300">{quickReplies.length} 条</span>
-              </div>
-              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-                {Object.keys(replyGroups).length === 0 && (
-                  <p className="text-[11.5px] text-gray-300 text-center py-8">暂无话术，在下方录入第一条</p>
-                )}
-                {Object.entries(replyGroups).map(([category, list]) => (
-                  <div key={category}>
-                    <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-1.5">{category}</p>
-                    <div className="space-y-1.5">
-                      {list.map(r => (
-                        <div key={r.id} className="group flex items-start gap-1.5">
-                          <button
-                            onClick={() => {
-                              if (activeId && !activeIsClosed) {
-                                const name = activeUser?.real_name || activeUser?.username || '您';
-                                const text = r.content
-                                  .replace(/\{\{username\}\}|\{\{name\}\}/g, name)
-                                  .replace(/\{\{date\}\}/g, new Date().toLocaleDateString('zh-CN'));
-                                setInput(text);
-                              }
-                            }}
-                            className="flex-1 text-left text-[12px] text-gray-600 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 hover:border-[#1890FF]/40 hover:text-[#1890FF] hover:bg-[#F0F8FF] transition-colors"
-                          >
-                            {r.content}
-                          </button>
-                          <button
-                            onClick={() => removeQuickReply(r.id)}
-                            className="text-gray-300 hover:text-[#FE2C55] opacity-0 group-hover:opacity-100 transition-opacity mt-1.5"
-                            title="删除话术"
-                          >
-                            <TrashIcon className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/60">
-                <div className="flex items-center gap-2">
-                  <textarea
-                    value={newReplyContent}
-                    onChange={e => setNewReplyContent(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addQuickReply();
-                    }}
-                    rows={4}
-                    placeholder="输入话术内容，Ctrl+Enter 保存"
-                    className="flex-1 text-[13px] leading-6 bg-white border border-gray-200 rounded-lg px-3 py-2 outline-none resize-y min-h-[96px] focus:border-[#1890FF]"
-                  />
-                  <button
-                    onClick={addQuickReply}
-                    className="text-xs text-white bg-[#1890FF] rounded-lg px-3 py-2 hover:bg-[#1890FF]/90 inline-flex items-center gap-1 flex-shrink-0"
-                  >
-                    <PlusIcon className="w-3 h-3" /> 保存
-                  </button>
+              <div className="px-4 pt-4 pb-2.5 border-b border-gray-100">
+                <div className="flex items-center justify-between">
+                  <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-gray-800">
+                    <TagIcon className="h-4 w-4 text-[#1890FF]" /> 快捷话术
+                  </h2>
+                  <span className="text-[10px] text-gray-300">{matchedQuickReplies.length} / {quickReplies.length} 条</span>
                 </div>
+                <input
+                  value={quickReplyKeyword}
+                  onChange={e => setQuickReplyKeyword(e.target.value)}
+                  placeholder="搜索标题 / 内容 / 分类"
+                  className="mt-2 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-[12px] outline-none focus:border-[#1890FF] focus:bg-white"
+                />
+              </div>
+              <div className="flex-1 overflow-y-auto px-3 py-2.5 space-y-2">
+                {Object.keys(replyGroups).length === 0 && (
+                  <p className="py-8 text-center text-[11.5px] text-gray-300">没有匹配的话术</p>
+                )}
+                {Object.entries(replyGroups).map(([category, list]) => {
+                  const collapsed = !!collapsedReplyCats[category];
+                  return (
+                    <div key={category} className="overflow-hidden rounded-lg border border-gray-100">
+                      <button
+                        onClick={() => setCollapsedReplyCats(prev => ({ ...prev, [category]: !collapsed }))}
+                        className="flex w-full items-center justify-between bg-gray-50 px-3 py-2 text-[11.5px] font-semibold text-gray-600 hover:bg-gray-100"
+                      >
+                        <span className="truncate">{category}</span>
+                        <span className="ml-2 flex-shrink-0 text-[10px] font-normal text-gray-400">{list.length} 条 {collapsed ? '▸' : '▾'}</span>
+                      </button>
+                      {!collapsed && (
+                        <div className="space-y-0.5 p-1.5">
+                          {list.map(r => {
+                            const { title } = parseQuickReply(r);
+                            const label = title || r.content.split('\n')[0].slice(0, 24) || '未命名话术';
+                            return (
+                              <div key={r.id} className="group flex items-start gap-1">
+                                <button
+                                  onClick={() => {
+                                    if (activeId && !activeIsClosed) {
+                                      const name = activeUser?.real_name || activeUser?.username || '您';
+                                      const text = r.content
+                                        .replace(/\{\{username\}\}|\{\{name\}\}/g, name)
+                                        .replace(/\{\{date\}\}/g, new Date().toLocaleDateString('zh-CN'));
+                                      setInput(text);
+                                    }
+                                  }}
+                                  className="min-w-0 flex-1 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-[#F0F8FF]"
+                                  title={r.content}
+                                >
+                                  <span className="block truncate text-[12px] font-medium text-gray-700 group-hover:text-[#1890FF]">{label}</span>
+                                  <span className="mt-0.5 line-clamp-2 block text-[11px] leading-5 text-gray-400">{r.content}</span>
+                                </button>
+                                <button
+                                  onClick={() => removeQuickReply(r.id)}
+                                  className="mt-1.5 p-1 text-gray-300 opacity-0 transition-opacity hover:text-[#FE2C55] group-hover:opacity-100"
+                                  title="删除话术"
+                                >
+                                  <TrashIcon className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="space-y-2 border-t border-gray-100 bg-gray-50/60 px-3 py-3">
+                <input
+                  value={newReplyTitle}
+                  onChange={e => setNewReplyTitle(e.target.value)}
+                  placeholder="话术标题（可选，便于搜索）"
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-[12px] outline-none focus:border-[#1890FF]"
+                />
+                <textarea
+                  value={newReplyContent}
+                  onChange={e => setNewReplyContent(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addQuickReply();
+                  }}
+                  rows={4}
+                  placeholder="输入话术内容，Ctrl+Enter 保存"
+                  className="w-full resize-y rounded-lg border border-gray-200 bg-white px-3 py-2 text-[13px] leading-6 outline-none min-h-[96px] focus:border-[#1890FF]"
+                />
+                <button
+                  onClick={addQuickReply}
+                  className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-[#1890FF] px-3 py-2 text-xs text-white hover:bg-[#1890FF]/90"
+                >
+                  <PlusIcon className="h-3 w-3" /> 保存话术
+                </button>
               </div>
             </>
           ) : leftPanel === 'visitors' ? (
