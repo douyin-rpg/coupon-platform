@@ -183,6 +183,7 @@ export default function KefuWorkbenchPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const settingsInitRef = useRef(false);
   const firstConversationsRef = useRef(true);
+  const didInitRef = useRef(false);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   // refs
@@ -693,6 +694,8 @@ export default function KefuWorkbenchPage() {
 
   // 初始化：会话与通知并行加载；话术库等打开面板时再加载，减少首屏请求
   useEffect(() => {
+    if (didInitRef.current) return;
+    didInitRef.current = true;
     fetchConversations();
     fetchNotifications();
     const prefs = getSoundPrefs();
