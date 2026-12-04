@@ -62,6 +62,7 @@ const QUICK_NAV = [
 export default function HomePage() {
   const { user } = useAuth();
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [showHeroVideo, setShowHeroVideo] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -71,6 +72,16 @@ export default function HomePage() {
   const [articles, setArticles] = useState<Article[]>([]);
   const [currentAnnounceIdx, setCurrentAnnounceIdx] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    // 手机自带浏览器（荣耀/华为等）会对 autoplay 视频强制全屏播放，移动端禁用背景视频，只用海报图
+    const isPhone = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|HuaweiBrowser|HONOR/i.test(navigator.userAgent);
+    const mq = window.matchMedia('(min-width: 768px) and (prefers-reduced-motion: no-preference)');
+    const update = () => setShowHeroVideo(!isPhone && mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    return () => mq.removeEventListener?.('change', update);
+  }, []);
 
   useEffect(() => {
     fetch('/api/banners').then(r => r.json()).then(d => setBanners(d.banners || [])).catch(() => {});
@@ -156,13 +167,17 @@ export default function HomePage() {
                 className="absolute inset-0 bg-cover bg-center"
                 style={{ backgroundImage: `url(${HERO_CDN}/${slide.img}.jpg)` }}
               />
-              {currentBanner % HERO_SLIDES.length === i && (
+              {showHeroVideo && currentBanner % HERO_SLIDES.length === i && (
                 <video
-                  className="absolute inset-0 w-full h-full object-cover"
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover"
                   muted
                   playsInline
                   autoPlay
                   loop
+                  controls={false}
+                  disablePictureInPicture
+                  tabIndex={-1}
+                  aria-hidden="true"
                   poster={`${HERO_CDN}/${slide.img}.jpg`}
                 >
                   <source src={`${HERO_CDN}/${slide.img}-a.mp4`} type="video/mp4" />

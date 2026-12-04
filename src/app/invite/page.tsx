@@ -52,7 +52,18 @@ export default function InvitePage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [currentBg, setCurrentBg] = useState(0);
+  const [showBgVideo, setShowBgVideo] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    // 手机自带浏览器可能强制全屏播放 autoplay 视频，移动端只保留海报图
+    const isPhone = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|HuaweiBrowser|HONOR/i.test(navigator.userAgent);
+    const mq = window.matchMedia('(min-width: 768px) and (prefers-reduced-motion: no-preference)');
+    const update = () => setShowBgVideo(!isPhone && mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    return () => mq.removeEventListener?.('change', update);
+  }, []);
 
   // Background slideshow（沿用字节 CDN 素材）
   useEffect(() => {
@@ -108,13 +119,17 @@ export default function InvitePage() {
               className="absolute inset-0 bg-cover bg-center"
               style={{ backgroundImage: `url(${CDN}/page1/0${num}.jpg)` }}
             />
-            {currentBg % 5 === num - 1 && (
+            {showBgVideo && currentBg % 5 === num - 1 && (
               <video
-                className="absolute inset-0 h-full w-full object-cover"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                 muted
                 playsInline
                 autoPlay
                 loop
+                controls={false}
+                disablePictureInPicture
+                tabIndex={-1}
+                aria-hidden="true"
                 poster={`${CDN}/page1/0${num}.jpg`}
               >
                 <source src={`${CDN}/page1/0${num}-a.mp4`} type="video/mp4" />
