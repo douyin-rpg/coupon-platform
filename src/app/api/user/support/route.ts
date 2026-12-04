@@ -18,7 +18,7 @@ import {
 } from '@/lib/support';
 import { getSupabaseAdminClient } from '@/storage/database/supabase-client';
 import { notifyChatUpdate, notifyUserChatUpdate } from '@/ws-handlers/chat';
-import { resolvePrivateUrl } from '@/lib/private-storage';
+import { chatImageSrc } from '@/lib/chat-image';
 import { broadcastChatSignal } from '@/lib/realtime-server';
 
 function getUa(request: NextRequest): string {
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     const resolvedMessages = await Promise.all(
       messages.map(async (m) =>
         m.msg_type === 'image'
-          ? { ...m, image_url: await resolvePrivateUrl(m.image_url) }
+          ? { ...m, image_url: chatImageSrc(m.image_url) }
           : m,
       ),
     );
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
 
     const responseMessage =
       message.msg_type === 'image'
-        ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+        ? { ...message, image_url: chatImageSrc(message.image_url) }
         : message;
 
     return NextResponse.json({

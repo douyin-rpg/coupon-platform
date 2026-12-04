@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuth } from '@/contexts/auth-context';
+import { chatImageSrc } from '@/lib/chat-image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createWsConnection, type WsConnection } from '@/lib/ws-client';
@@ -449,7 +450,7 @@ export default function SupportPage() {
           id: clientMsgId,
           content,
           msgType,
-          imageUrl: previewUrl || imageUrl,
+          imageUrl: chatImageSrc(imageUrl) || previewUrl,
           sendKey: msgType === 'image' ? imageUrl : undefined,
           status: 'sending',
         },

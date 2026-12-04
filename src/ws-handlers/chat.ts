@@ -18,7 +18,7 @@ import {
   type ChatMessage,
   type SupportSettings,
 } from '../lib/support';
-import { resolvePrivateUrl } from '../lib/private-storage';
+import { chatImageSrc } from '../lib/chat-image';
 
 interface ChatEnvelope {
   type: string;
@@ -103,7 +103,7 @@ async function sendToUser(ws: WebSocket, userId: string, content: string, msgTyp
   const updated = await touchConversation(conversation, message);
   const pushMessage =
     message.msg_type === 'image'
-      ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+      ? { ...message, image_url: chatImageSrc(message.image_url) }
       : message;
   pushToAdmin({
     type: 'chat:message',
@@ -135,7 +135,7 @@ async function sendToAdmin(ws: WebSocket, conversationId: string, content: strin
   if (updated) {
     const pushMessage =
       message.msg_type === 'image'
-        ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+        ? { ...message, image_url: chatImageSrc(message.image_url) }
         : message;
     pushToUser(conversation.user_id, {
       type: 'chat:message',

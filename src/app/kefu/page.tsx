@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createWsConnection, type WsConnection } from '@/lib/ws-client';
+import { chatImageSrc } from '@/lib/chat-image';
 import {
   HeadphoneIcon,
   SearchIcon,
@@ -902,7 +903,7 @@ export default function KefuWorkbenchPage() {
         is_read: false,
         created_at: new Date().toISOString(),
         msg_type: 'image',
-        image_url: previewUrl,
+        image_url: chatImageSrc(imageKey) || previewUrl,
       };
       setMessages(prev => [...prev, optimistic]);
       scrollToBottom();

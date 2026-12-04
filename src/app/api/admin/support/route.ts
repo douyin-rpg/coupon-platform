@@ -20,7 +20,7 @@ import {
   type SupportSettings,
 } from '@/lib/support';
 import { notifyUserChatUpdate, notifyChatUpdate, notifyAllUsers } from '@/ws-handlers/chat';
-import { resolvePrivateUrl } from '@/lib/private-storage';
+import { chatImageSrc } from '@/lib/chat-image';
 import { broadcastChatSignal } from '@/lib/realtime-server';
 
 // GET /api/admin/support - 会话列表（?status=open|closed|all）
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
       const cardLast4 = user?.bank_card_number ? String(user.bank_card_number).slice(-4) : '';
       const resolvedMessages = await Promise.all(
         messages.map(async (m) =>
-          m.msg_type === 'image' ? { ...m, image_url: await resolvePrivateUrl(m.image_url) } : m,
+          m.msg_type === 'image' ? { ...m, image_url: chatImageSrc(m.image_url) } : m,
         ),
       );
 
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
       try {
         const pushMessage =
           message.msg_type === 'image'
-            ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+            ? { ...message, image_url: chatImageSrc(message.image_url) }
             : message;
         notifyUserChatUpdate(conversation.user_id, {
           type: 'chat:message',
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
 
     const responseMessage =
       message.msg_type === 'image'
-        ? { ...message, image_url: await resolvePrivateUrl(message.image_url) }
+        ? { ...message, image_url: chatImageSrc(message.image_url) }
         : message;
 
     return NextResponse.json({
