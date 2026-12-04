@@ -10,6 +10,14 @@ export async function GET(request: Request) {
     const categoryId = searchParams.get('categoryId');
     const id = searchParams.get('id');
 
+    // 非法/随机 ID 直接返回空，避免攻击者用随机参数反复打数据库
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (id && !uuidRe.test(id)) {
+      return NextResponse.json({ coupons: [] }, {
+        headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=120' },
+      });
+    }
+
     const cacheKey = `coupons:${id || ''}:${categoryId || ''}:${sessionId || ''}`;
 
     const result = await cached(cacheKey, id ? 15_000 : 20_000, async () => {
@@ -20,7 +28,7 @@ export async function GET(request: Request) {
           .from('coupons')
           .select('*, grab_sessions(name, start_time, end_time)')
           .eq('id', id)
-          .single();
+          .maybeSingle();
         if (error) throw new Error(`查询优惠券失败: ${error.message}`);
         return {
           coupons: coupon ? [{ ...coupon, image_url: publicObjectUrl(coupon.image_url) }] : [],
