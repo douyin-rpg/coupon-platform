@@ -27,15 +27,6 @@ port = 20935
 mode = aggressive
 maxretry = 4
 
-[nginx-login]
-enabled = true
-filter = nginx-login
-port = http,https
-logpath = /var/log/nginx/access.log
-maxretry = 5
-bantime = 3600
-EOF
-cat > /etc/fail2ban/filter.d/nginx-login.conf <<'EOF'
 [Definition]
 failregex = ^<HOST> -.*"(POST|GET) /api/(auth|admin)/login[^"]*" (401|403|429)
 ignoreregex =
