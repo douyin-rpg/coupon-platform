@@ -50,18 +50,6 @@ const categoryStyleMap: Record<string, { IconComponent: React.FC<{ className?: s
   '规则说明': { IconComponent: FileTextIcon },
 };
 
-function formatViewCount(count: number): string {
-  if (count >= 10000) return `${(count / 10000).toFixed(1)}万`;
-  if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
-  return String(count);
-}
-
-function formatDate(value: string): string {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${String(d.getMonth() + 1).padStart(2, '0')} / ${String(d.getDate()).padStart(2, '0')}`;
-}
-
 export default function AnnouncementsPage() {
   const { user } = useAuth();
   const [categories, setCategories] = useState<ArticleCategory[]>([]);
@@ -300,11 +288,6 @@ export default function AnnouncementsPage() {
                             </span>
                             <span className="mt-2 flex items-center gap-3 text-[11px] text-[var(--ink-4)]">
                               <span>{article.article_categories?.name || '未分类'}</span>
-                              <span className="inline-flex items-center gap-1">
-                                <EyeIcon className="h-3 w-3" />
-                                {formatViewCount(article.view_count || 0)}
-                              </span>
-                              <span>{formatDate(article.created_at)}</span>
                             </span>
                           </span>
                           <ChevronRightIcon className="mt-2 h-4 w-4 flex-shrink-0 text-[var(--ink-4)] transition-colors group-hover:text-[var(--brand)]" />
@@ -465,7 +448,6 @@ export default function AnnouncementsPage() {
                 {latestRules.length === 0 && <p className="text-[11px] text-[var(--ink-4)]">暂无内容</p>}
                 {latestRules.map((rule) => (
                   <Link key={rule.id} href={`/announcements/${rule.id}`} className="group flex gap-3">
-                    <span className="w-11 flex-shrink-0 text-[11px] tabular-nums text-[var(--ink-4)]">{formatDate(rule.created_at)}</span>
                     <span className="line-clamp-2 min-w-0 flex-1 text-[12px] leading-snug text-[var(--ink-2)] transition-colors group-hover:text-[var(--brand)]">
                       {rule.title}
                     </span>

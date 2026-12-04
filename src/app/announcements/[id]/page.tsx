@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import BottomNav from '@/components/bottom-nav';
 import Footer from '@/components/footer';
-import { ArrowLeftIcon, EyeIcon, AnnounceIcon, EditIcon, StarIcon, FileTextIcon } from '@/components/icons';
+import { ArrowLeftIcon, AnnounceIcon, EditIcon, StarIcon, FileTextIcon } from '@/components/icons';
 
 interface Article {
   id: string;
@@ -109,11 +109,6 @@ export default function ArticleDetailPage() {
                 <CategoryIcon className="h-3 w-3" />
                 {article.article_categories?.name || '未分类'}
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-[var(--ink-4)]">
-                <EyeIcon className="h-3 w-3" />
-                {formatViewCount(article.view_count || 0)} 浏览
-              </span>
-              <span className="text-[11px] text-[var(--ink-4)]">{formatDate(article.created_at)}</span>
             </div>
 
             <h1 className="text-xl font-semibold leading-snug text-[var(--ink)] md:text-2xl">{article.title}</h1>
