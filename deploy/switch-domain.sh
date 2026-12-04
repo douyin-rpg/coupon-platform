@@ -26,9 +26,6 @@ OLD_DOMAIN="$( (grep -E '^SITE_DOMAIN=' "$ENV_FILE" || true) | cut -d= -f2 | tai
 SUPABASE_HOST="$( (grep -E '^COZE_SUPABASE_URL=' "$ENV_FILE" || true) | cut -d= -f2 | tail -1 | sed -E 's#^https?://##; s#/.*$##')"
 cat > /etc/nginx/conf.d/huiqiang-ratelimit.conf <<'RATELIMITEOF'
 server_tokens off;
-limit_req_zone $binary_remote_addr zone=login_zone:10m rate=10r/m;
-limit_req_zone $binary_remote_addr zone=api_zone:10m rate=20r/s;
-limit_conn_zone $binary_remote_addr zone=conn_zone:10m;
 RATELIMITEOF
 
 [[ -n "$SUPABASE_HOST" ]] || die "COZE_SUPABASE_URL 为空，无法配置图片代理"

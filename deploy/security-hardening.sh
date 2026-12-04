@@ -56,63 +56,9 @@ log "配置 Nginx 限流 zone + 登录限流"
 mkdir -p /etc/nginx/conf.d
 cat > /etc/nginx/conf.d/huiqiang-ratelimit.conf <<'EOF'
 server_tokens off;
-limit_req_zone $binary_remote_addr zone=login_zone:10m rate=10r/m;
-limit_req_zone $binary_remote_addr zone=api_zone:10m rate=20r/s;
-limit_conn_zone $binary_remote_addr zone=conn_zone:10m;
 EOF
 
-CONF=/etc/nginx/sites-available/huiqiang.conf
-if [[ -f "$CONF" ]] && ! grep -q 'limit_req zone=login_zone' "$CONF"; then
-  cp "$CONF" "/root/nginx-backup-before-security-$(date +%s).conf"
-  python3 - "$CONF" <<'PY'
-import io, sys
-conf = sys.argv[1]
-text = io.open(conf, encoding='utf-8').read()
-login_block = '''    location = /api/auth/login {
-        limit_req zone=login_zone burst=5 nodelay;
-        proxy_pass http://127.0.0.1:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    location = /api/admin/login {
-        limit_req zone=login_zone burst=5 nodelay;
-        proxy_pass http://127.0.0.1:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-'''
-api_block = '''    # API 单独限流（静态资源/页面不限流）
-    location /api/ {
-        limit_req zone=api_zone burst=120 nodelay;
-        limit_conn conn_zone 30;
-        proxy_pass http://127.0.0.1:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 120s;
-        proxy_send_timeout 120s;
-    }
-
-'''
-anchor = '    location / {'
-assert anchor in text
-text = text.replace(anchor, login_block + api_block + anchor, 1)
-io.open(conf, 'w', encoding='utf-8').write(text)
-print('rate limit inserted (api only)')
-PY
-else
-  log "Nginx 限流配置已存在，跳过"
-fi
+log "Nginx 限流已按运营要求关闭，仅保留版本号隐藏"
 nginx -t && systemctl reload nginx
 
 log "安装每日巡检 / 备份 / 清理任务"
