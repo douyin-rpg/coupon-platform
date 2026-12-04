@@ -89,12 +89,26 @@ login_block = '''    location = /api/auth/login {
     }
 
 '''
+api_block = '''    # API 单独限流（静态资源/页面不限流）
+    location /api/ {
+        limit_req zone=api_zone burst=120 nodelay;
+        limit_conn conn_zone 30;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+'''
 anchor = '    location / {'
 assert anchor in text
-text = text.replace(anchor, login_block + anchor, 1)
-text = text.replace(anchor, anchor + '\n        limit_req zone=api_zone burst=60 nodelay;\n        limit_conn conn_zone 20;', 1)
+text = text.replace(anchor, login_block + api_block + anchor, 1)
 io.open(conf, 'w', encoding='utf-8').write(text)
-print('rate limit inserted')
+print('rate limit inserted (api only)')
 PY
 else
   log "Nginx 限流配置已存在，跳过"
