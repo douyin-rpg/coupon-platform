@@ -66,12 +66,14 @@ export default function AdminUsersPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [sortKey, setSortKey] = useState('created_at');
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
 
   const refreshUsers = useCallback(async () => {
     try {
       const sortParam = sortKey.startsWith('balance') ? 'balance' : sortKey;
       const orderParam = sortKey === 'balance_asc' ? 'asc' : 'desc';
-      const res = await fetch(`/api/admin/users?page=${page}&pageSize=${pageSize}&sort=${sortParam}&order=${orderParam}`);
+      const res = await fetch(`/api/admin/users?page=${page}&pageSize=${pageSize}&sort=${sortParam}&order=${orderParam}&search=${encodeURIComponent(search)}`);
       if (res.status === 401) { window.location.href = '/admin'; return; }
       if (res.ok) {
         const data = await res.json();
@@ -81,9 +83,20 @@ export default function AdminUsersPage() {
     } catch {
       // ignore
     }
-  }, [page, sortKey]);
+  }, [page, sortKey, search]);
 
   useEffect(() => { refreshUsers(); }, [refreshUsers]);
+
+  const handleSearch = () => {
+    setSearch(searchInput.trim());
+    setPage(1);
+  };
+
+  const clearSearch = () => {
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
+  };
 
   const handleDeleteUser = async () => {
     if (!deleteUser) return;
@@ -226,13 +239,30 @@ export default function AdminUsersPage() {
       </div>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[var(--ink-4)]">按时间倒序展示，每页 {pageSize} 条最新数据</p>
-        <label className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
-          排序：
-          <select value={sortKey} onChange={(e) => { setSortKey(e.target.value); setPage(1); }} className="dq-input h-8 w-auto py-0 text-xs">
-            {sortOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-          </select>
-        </label>
+        <div className="flex min-w-[220px] flex-1 items-center gap-2">
+          <input
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleSearch(); }}
+            placeholder="搜索用户名，如 lyz2023"
+            className="dq-input h-9 w-full max-w-[260px] text-[13px]"
+          />
+          <button onClick={handleSearch} className="dq-btn dq-btn-primary h-9 shrink-0 px-4 text-xs">搜索</button>
+          {(search || searchInput) && (
+            <button onClick={clearSearch} className="dq-btn dq-btn-ghost h-9 shrink-0 px-2 text-xs">清除</button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs text-[var(--ink-4)]">
+            {search ? `搜索「${search}」共 ${total} 条` : `按时间倒序展示，每页 ${pageSize} 条最新数据`}
+          </p>
+          <label className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
+            排序：
+            <select value={sortKey} onChange={(e) => { setSortKey(e.target.value); setPage(1); }} className="dq-input h-8 w-auto py-0 text-xs">
+              {sortOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
+          </label>
+        </div>
       </div>
 
         {message && (
@@ -350,7 +380,7 @@ export default function AdminUsersPage() {
           </table>
           </div>
           {total === 0 && (
-            <div className="py-14 text-center text-[13px] text-[var(--ink-4)]">暂无注册用户</div>
+            <div className="py-14 text-center text-[13px] text-[var(--ink-4)]">{search ? `没有找到用户名包含「${search}」的用户` : "暂无注册用户"}</div>
           )}
           {total > 0 && (
             <AdminListPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />

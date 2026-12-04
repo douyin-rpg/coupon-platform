@@ -18,10 +18,15 @@ export async function GET(request: NextRequest) {
 		const sortParam = searchParams.get("sort") || "created_at";
 		const sort = ["created_at", "balance", "last_login_at", "credit_score"].includes(sortParam) ? sortParam : "created_at";
 		const order = searchParams.get("order") === "asc" ? "asc" : "desc";
+		const search = (searchParams.get("search") || "").trim().slice(0, 50);
 		const from = (page - 1) * pageSize;
-		const { data: users, error, count } = await supabase
+		let query = supabase
 			.from("users")
-			.select("id, username, real_name, balance, verify_status, bank_bound, bank_account_name, bank_card_number, bank_name, payment_password_set, credit_score, login_frozen, funds_frozen, register_ip, last_login_ip, last_login_at, is_online, created_at, password_hash, payment_password_hash, id_card, id_card_name, id_card_front, id_card_back", { count: "exact" })
+			.select("id, username, real_name, balance, verify_status, bank_bound, bank_account_name, bank_card_number, bank_name, payment_password_set, credit_score, login_frozen, funds_frozen, register_ip, last_login_ip, last_login_at, is_online, created_at, password_hash, payment_password_hash, id_card, id_card_name, id_card_front, id_card_back", { count: "exact" });
+		if (search) {
+			query = query.ilike("username", `%${search}%`);
+		}
+		const { data: users, error, count } = await query
 			.order(sort, { ascending: order === "asc" })
 			.range(from, from + pageSize - 1);
 
@@ -59,7 +64,7 @@ export async function GET(request: NextRequest) {
 			}),
 		);
 
-		return NextResponse.json({ users: usersWithIdCardUrls, total: count || 0, page, pageSize, sort, order });
+		return NextResponse.json({ users: usersWithIdCardUrls, total: count || 0, page, pageSize, sort, order, search });
 	} catch (error: unknown) {
 		const message = error instanceof Error ? error.message : "获取用户列表失败";
 		return NextResponse.json({ error: message }, { status: 500 });
