@@ -3,6 +3,7 @@ import './globals.css';
 import { AuthProvider } from '@/contexts/auth-context';
 import IntroAnimation from '@/components/intro-animation';
 import { InviteGuard } from '@/components/invite-guard';
+import AutoReloadOnStale from '@/components/auto-reload-on-stale';
 
 export const metadata: Metadata = {
   title: '惠抢券 - 优惠券抢购平台',
@@ -28,6 +29,7 @@ export default function RootLayout({
       <body className="font-sans antialiased bg-gray-50 text-gray-900 min-h-screen">
         <AuthProvider>
           <InviteGuard>
+            <AutoReloadOnStale />
             <IntroAnimation />
             {children}
           </InviteGuard>
