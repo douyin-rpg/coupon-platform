@@ -131,6 +131,8 @@ export default function KefuWorkbenchPage() {
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'open' | 'closed' | 'pending'>('all');
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
   const [keyword, setKeyword] = useState('');
   const [unreadTotal, setUnreadTotal] = useState(0);
 
@@ -210,6 +212,7 @@ export default function KefuWorkbenchPage() {
 
   // 拉取会话列表（轮询高频调用，不覆盖正在编辑的表单值）
   const fetchConversations = useCallback(async () => {
+    const requestedFilter = filter;
     try {
       const statusParam = filter === 'pending' ? 'open' : filter;
       const res = await fetch(`/api/admin/support?status=${statusParam}`);
@@ -219,6 +222,8 @@ export default function KefuWorkbenchPage() {
       }
       if (res.ok) {
         const data = await res.json();
+        // 快速点切换筛选时，丢弃过期的旧响应，避免“已结束会话”串到待回复
+        if (requestedFilter !== filterRef.current) return;
         const raw = (data.conversations || []) as ConversationItem[];
         // 待回复只算「进行中 + 有未读」，已结束会话无论是否有未读都不算
         const openUnread = raw.filter(c => c.status === 'open' && (c.unread_admin || 0) > 0);
@@ -961,6 +966,8 @@ export default function KefuWorkbenchPage() {
 
   // 过滤会话
   const filtered = conversations.filter(c => {
+    // 待回复兜底：只允许进行中且有未读的会话
+    if (filter === 'pending' && (c.status !== 'open' || (c.unread_admin || 0) <= 0)) return false;
     if (keyword) {
       const kw = keyword.toLowerCase();
       const name = (c.users?.real_name || c.users?.username || '').toLowerCase();
