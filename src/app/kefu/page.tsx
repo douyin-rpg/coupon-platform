@@ -1835,7 +1835,7 @@ export default function KefuWorkbenchPage() {
               const groups: { title: string; count: number; list: ConversationItem[] }[] = [];
               if (waiting.length) groups.push({ title: '排队中', count: waiting.length, list: waiting });
               if (mine.length) groups.push({ title: '我的对话', count: mine.length, list: mine });
-              if (closed.length) groups.push({ title: '访问中', count: closed.length, list: closed });
+              if (closed.length) groups.push({ title: '已结束', count: closed.length, list: closed });
               if (filter === 'all' && groups.length === 0) groups.push({ title: '全部会话', count: filtered.length, list: filtered });
               if (filter === 'open' && groups.length === 0) groups.push({ title: '进行中', count: filtered.length, list: filtered });
               if (filter === 'pending' && groups.length === 0) groups.push({ title: '待回复', count: filtered.length, list: filtered });
