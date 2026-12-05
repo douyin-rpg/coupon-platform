@@ -174,7 +174,7 @@ export default function SupportPage() {
   useEffect(() => {
     baseTitleRef.current = document.title;
     const onVis = () => {
-      if (!document.hidden) document.title = baseTitleRef.current || '惠抢券 - 优惠券抢购平台';
+      if (!document.hidden) document.title = baseTitleRef.current || '惠抢券 - 抵扣券抢购平台';
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);

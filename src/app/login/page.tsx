@@ -104,7 +104,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <p className="mt-6 text-center text-xs text-[var(--ink-4)]">抖音电商优惠券抢购平台</p>
+          <p className="mt-6 text-center text-xs text-[var(--ink-4)]">抖音电商抵扣券抢购平台</p>
         </div>
       </main>
     </div>

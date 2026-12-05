@@ -6,8 +6,8 @@ import { InviteGuard } from '@/components/invite-guard';
 import AutoReloadOnStale from '@/components/auto-reload-on-stale';
 
 export const metadata: Metadata = {
-  title: '惠抢券 - 优惠券抢购平台',
-  description: '限时抢购优惠券，快速回兑',
+  title: '惠抢券 - 抵扣券抢购平台',
+  description: '限时抢购抵扣券，快速回兑',
 };
 
 // 移动端禁止页面缩放（避免输入框聚焦时自动放大）
