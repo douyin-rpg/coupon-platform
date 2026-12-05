@@ -199,7 +199,7 @@ export default function AdminOrdersPage() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{couponInfo?.name || '优惠券'}</h3>
+                        <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{couponInfo?.name || '抵扣券'}</h3>
                         <p className="mt-0.5 text-xs text-[var(--ink-3)]">
                           {userInfo?.real_name || '未知'}（{userInfo?.username || '未知'}）
                         </p>

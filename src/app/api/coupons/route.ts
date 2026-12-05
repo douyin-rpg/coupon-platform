@@ -29,7 +29,7 @@ export async function GET(request: Request) {
           .select('*, grab_sessions(name, start_time, end_time)')
           .eq('id', id)
           .maybeSingle();
-        if (error) throw new Error(`查询优惠券失败: ${error.message}`);
+        if (error) throw new Error(`查询抵扣券失败: ${error.message}`);
         return {
           coupons: coupon ? [{ ...coupon, image_url: publicObjectUrl(coupon.image_url) }] : [],
         };
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 
       const { data: coupons, error } = await query;
 
-      if (error) throw new Error(`查询优惠券失败: ${error.message}`);
+      if (error) throw new Error(`查询抵扣券失败: ${error.message}`);
 
       return {
         coupons: (coupons || []).map((coupon) => ({
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
       headers: { 'Cache-Control': 'public, max-age=15, stale-while-revalidate=30' },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '查询优惠券失败';
+    const message = err instanceof Error ? err.message : '查询抵扣券失败';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

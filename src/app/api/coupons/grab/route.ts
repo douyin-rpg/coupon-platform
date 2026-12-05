@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const quantity = Math.max(1, Math.min(MAX_QUANTITY, Number.isFinite(Number(rawQuantity)) ? Math.floor(Number(rawQuantity)) : 1));
 
     if (!couponId || !paymentPassword) {
-      return NextResponse.json({ error: '请选择优惠券并输入支付密码' }, { status: 400 });
+      return NextResponse.json({ error: '请选择抵扣券并输入支付密码' }, { status: 400 });
     }
     if (typeof paymentPassword !== 'string' || paymentPassword.length < 6) {
       return NextResponse.json({ error: '支付密码格式不正确' }, { status: 400 });
@@ -59,19 +59,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '支付密码错误' }, { status: 400 });
     }
 
-    // 2. 优惠券校验
+    // 2. 抵扣券校验
     const { data: coupon, error: couponError } = await client
       .from('coupons')
       .select('id, name, price, remaining_quantity, sold_count, is_active, session_id')
       .eq('id', couponId)
       .maybeSingle();
 
-    if (couponError) throw new Error(`查询优惠券失败: ${couponError.message}`);
+    if (couponError) throw new Error(`查询抵扣券失败: ${couponError.message}`);
     if (!coupon || !coupon.is_active) {
-      return NextResponse.json({ error: '优惠券不存在或已下架' }, { status: 400 });
+      return NextResponse.json({ error: '抵扣券不存在或已下架' }, { status: 400 });
     }
     if (coupon.remaining_quantity < quantity) {
-      return NextResponse.json({ error: '优惠券库存不足' }, { status: 400 });
+      return NextResponse.json({ error: '抵扣券库存不足' }, { status: 400 });
     }
 
     // 3. 场次校验：场次是全局时间窗口，券可在任意开放场次抢购
@@ -150,7 +150,7 @@ export async function POST(request: Request) {
         .update({ balance: user.balance, updated_at: new Date().toISOString() })
         .eq('id', payload.userId)
         .eq('balance', newBalance);
-      return NextResponse.json({ error: '优惠券库存不足' }, { status: 400 });
+      return NextResponse.json({ error: '抵扣券库存不足' }, { status: 400 });
     }
 
     // 7. 生成用户券（一次可抢多张）

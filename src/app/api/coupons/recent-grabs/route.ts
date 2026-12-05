@@ -62,7 +62,7 @@ export async function GET() {
 
       return {
         username: maskedName,
-        couponName: couponMap.get(r.coupon_id) || '优惠券',
+        couponName: couponMap.get(r.coupon_id) || '抵扣券',
         time: r.created_at
       };
     });
@@ -79,7 +79,7 @@ export async function GET() {
 function generateMockRecords() {
   const names = ['isd', '张三', '李四', '王五', '小刘', '赵六', '陈七', '周八', '吴九', '郑十',
     '刘一', '孙二', '杨三', '朱四', '何五', '林六', '马七', '高八', '罗九', '梁十'];
-  const coupons = ['抖音1000元优惠券', '抖音5000元优惠券', '抖音10000元优惠券', '黄金百分百', '抖音2000元优惠券'];
+  const coupons = ['抖音1000元抵扣券', '抖音5000元抵扣券', '抖音10000元抵扣券', '黄金百分百', '抖音2000元抵扣券'];
   const records = [];
   for (let i = 0; i < 15; i++) {
     const nameIdx = Math.floor(Math.random() * names.length);

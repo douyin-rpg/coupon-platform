@@ -80,7 +80,7 @@ export const categories = pgTable(
 	]
 );
 
-// 优惠券表
+// 抵扣券表
 export const coupons = pgTable(
 	"coupons",
 	{

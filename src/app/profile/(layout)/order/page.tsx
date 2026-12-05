@@ -71,7 +71,7 @@ export default function OrderPage() {
         const mapped: UserCoupon[] = (d.coupons || []).map((o: Record<string, unknown>) => ({
           id: String(o.id || ''),
           coupon_id: String(o.coupon_id || ''),
-          coupon_name: String(o.coupon_name || '优惠券'),
+          coupon_name: String(o.coupon_name || '抵扣券'),
           coupon_price: Number(o.coupon_price ?? 0),
           coupon_image: typeof o.coupon_image === 'string' ? o.coupon_image : null,
           status: String(o.status || ''),
@@ -281,7 +281,7 @@ export default function OrderPage() {
               <table className="w-full min-w-[860px] border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="bg-[var(--surface-2)] text-[13px] text-[var(--ink-3)]">
-                    <th className="px-4 py-3 font-medium">优惠券</th>
+                    <th className="px-4 py-3 font-medium">抵扣券</th>
                     <th className="px-4 py-3 font-medium">数量</th>
                     <th className="px-4 py-3 font-medium">金额</th>
                     <th className="px-4 py-3 font-medium">状态</th>

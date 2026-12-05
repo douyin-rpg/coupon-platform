@@ -42,7 +42,7 @@ export default function CartPage() {
             coupon_id: String(item.coupon_id || coupon.id || ""),
             quantity: Number(item.quantity || 1),
             created_at: String(item.created_at || ""),
-            coupon_name: String(coupon.name || "优惠券"),
+            coupon_name: String(coupon.name || "抵扣券"),
             coupon_price: Number(coupon.price ?? 0),
             coupon_image: typeof coupon.image_url === "string" ? coupon.image_url : null,
           } as CartItem;

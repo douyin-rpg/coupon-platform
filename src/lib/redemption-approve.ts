@@ -107,7 +107,7 @@ export async function processRedemptionOne(
   const refundAmount = action === 'approve'
     ? Math.round(paymentAmount * 1.05 * 100) / 100
     : Math.round(paymentAmount * 100) / 100;
-  const couponName = rawUserCoupon.coupons?.name || '优惠券';
+  const couponName = rawUserCoupon.coupons?.name || '抵扣券';
   const originalCouponStatus = rawUserCoupon.status;
   const userCouponInfo: UserCouponInfo = {
     user_coupon_id: userCouponId,

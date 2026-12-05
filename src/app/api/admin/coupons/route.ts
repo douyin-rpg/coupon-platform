@@ -15,11 +15,11 @@ export async function GET() {
       .select("*, grab_sessions(name), categories(name)")
       .order("created_at", { ascending: false });
 
-    if (error) throw new Error(`查询优惠券失败: ${error.message}`);
+    if (error) throw new Error(`查询抵扣券失败: ${error.message}`);
 
     return NextResponse.json({ coupons: coupons || [] });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "查询优惠券失败";
+    const message = err instanceof Error ? err.message : "查询抵扣券失败";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -58,11 +58,11 @@ export async function POST(request: Request) {
       .select()
       .single();
 
-    if (error) throw new Error(`创建优惠券失败: ${error.message}`);
+    if (error) throw new Error(`创建抵扣券失败: ${error.message}`);
 
     return NextResponse.json({ success: true, coupon: data });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "创建优惠券失败";
+    const message = err instanceof Error ? err.message : "创建抵扣券失败";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -78,7 +78,7 @@ export async function PUT(request: Request) {
     const { id, name, description, price, originalPrice, discount, totalQuantity, sessionId, categoryId, imageUrl, isActive } = body;
 
     if (!id) {
-      return NextResponse.json({ error: "缺少优惠券ID" }, { status: 400 });
+      return NextResponse.json({ error: "缺少抵扣券ID" }, { status: 400 });
     }
 
     const client = getSupabaseClient();
@@ -110,11 +110,11 @@ export async function PUT(request: Request) {
       .update(updateData)
       .eq("id", id);
 
-    if (error) throw new Error(`更新优惠券失败: ${error.message}`);
+    if (error) throw new Error(`更新抵扣券失败: ${error.message}`);
 
     return NextResponse.json({ success: true });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "更新优惠券失败";
+    const message = err instanceof Error ? err.message : "更新抵扣券失败";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -130,17 +130,17 @@ export async function DELETE(request: Request) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return NextResponse.json({ error: "缺少优惠券ID" }, { status: 400 });
+      return NextResponse.json({ error: "缺少抵扣券ID" }, { status: 400 });
     }
 
     const client = getSupabaseClient();
     const { error } = await client.from("coupons").delete().eq("id", id);
 
-    if (error) throw new Error(`删除优惠券失败: ${error.message}`);
+    if (error) throw new Error(`删除抵扣券失败: ${error.message}`);
 
     return NextResponse.json({ success: true });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "删除优惠券失败";
+    const message = err instanceof Error ? err.message : "删除抵扣券失败";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

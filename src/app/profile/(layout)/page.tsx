@@ -28,7 +28,7 @@ import {
 interface Article { id: string; title: string; }
 
 const ENTRY_LIST = [
-  { href: '/profile/order', label: '我的订单', desc: '查看已抢购优惠券与核销码', icon: OrderIcon },
+  { href: '/profile/order', label: '我的订单', desc: '查看已抢购抵扣券与核销码', icon: OrderIcon },
   { href: '/profile/back', label: '快捷回兑', desc: '提交待使用券申请回收', icon: BackIcon },
   { href: '/profile/finance/withdraw', label: '财务中心', desc: '提现申请、提现记录与资金明细', icon: WalletIcon },
   { href: '/profile/settings/info', label: '账户设置', desc: '实名认证、密码、收款账户与地址', icon: SettingsIcon },
@@ -144,7 +144,7 @@ export default function ProfilePage() {
               {verified ? `¥${user.balance?.toFixed(2) || '0.00'}` : '完成认证后查看'}
             </p>
             <p className="mt-2 text-xs text-[var(--ink-4)]">
-              {verified ? '余额可用于抢购优惠券，回兑成功后返还至账户余额' : '完成实名认证后即可查看余额、抢购优惠券并申请提现'}
+              {verified ? '余额可用于抢购抵扣券，回兑成功后返还至账户余额' : '完成实名认证后即可查看余额、抢购抵扣券并申请提现'}
             </p>
           </div>
           <div className="flex shrink-0 gap-2">
@@ -238,7 +238,7 @@ export default function ProfilePage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-[var(--ink)]">您尚未完成实名认证</p>
-              <p className="mt-1 text-[13px] text-[var(--ink-3)]">完成实名认证后才能查看余额和抢购优惠券</p>
+              <p className="mt-1 text-[13px] text-[var(--ink-3)]">完成实名认证后才能查看余额和抢购抵扣券</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href="/profile/settings/verify" className="dq-btn dq-btn-primary dq-btn-sm">去认证</Link>
                 <Link href="/profile/settings/bank" className="dq-btn dq-btn-outline dq-btn-sm">绑定收款</Link>

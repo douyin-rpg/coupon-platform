@@ -81,7 +81,7 @@ export default function BackPage() {
       <PageHeader
         breadcrumb={[{ label: '个人中心', href: '/profile' }, { label: '快捷回兑' }]}
         title="快捷回兑"
-        description="批量选择待使用优惠券提交回收，审核通过后金额返还至账户余额"
+        description="批量选择待使用抵扣券提交回收，审核通过后金额返还至账户余额"
       />
 
       {/* 状态筛选 */}

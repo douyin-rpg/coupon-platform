@@ -197,7 +197,7 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--surface-2)]">
         <CouponIcon className="h-14 w-14 text-[var(--ink-4)]/40" />
-        <p className="text-[13px] text-[var(--ink-4)]">优惠券不存在或已下架</p>
+        <p className="text-[13px] text-[var(--ink-4)]">抵扣券不存在或已下架</p>
         <button onClick={() => router.push('/')} className="dq-btn dq-btn-outline">返回首页</button>
       </div>
     );
@@ -221,7 +221,7 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
           <button onClick={() => router.back()} className="text-[var(--ink-3)] transition-colors hover:text-[var(--ink)]">
             <ArrowLeftIcon className="h-5 w-5" />
           </button>
-          <span className="text-[15px] font-semibold text-[var(--ink)]">优惠券详情</span>
+          <span className="text-[15px] font-semibold text-[var(--ink)]">抵扣券详情</span>
         </div>
       </div>
 

@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const quantityRaw = Number(body?.quantity ?? 1);
     const quantity = Number.isFinite(quantityRaw) ? Math.floor(quantityRaw) : 1;
     if (!couponId) {
-      return NextResponse.json({ error: '缺少优惠券ID' }, { status: 400 });
+      return NextResponse.json({ error: '缺少抵扣券ID' }, { status: 400 });
     }
     if (quantity < 1 || quantity > 20) {
       return NextResponse.json({ error: '单次数量需在 1-20 之间' }, { status: 400 });
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       .eq('id', couponId)
       .maybeSingle();
     if (!coupon || !coupon.is_active) {
-      return NextResponse.json({ error: '优惠券不存在或已下架' }, { status: 400 });
+      return NextResponse.json({ error: '抵扣券不存在或已下架' }, { status: 400 });
     }
 
     const { data: existing } = await supabase

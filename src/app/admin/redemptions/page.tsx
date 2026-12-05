@@ -201,7 +201,7 @@ export default function AdminRedemptionsPage() {
                       </svg>
                     </div>
                     <div className="min-w-0">
-                      <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{couponInfo?.coupons?.name || '优惠券'} - 回兑申请</h3>
+                      <h3 className="truncate text-[14px] font-semibold text-[var(--ink)]">{couponInfo?.coupons?.name || '抵扣券'} - 回兑申请</h3>
                       <p className="mt-0.5 text-[12.5px] text-[var(--ink-3)]">
                         申请人：{userInfo?.real_name || '未知'}（{userInfo?.username || '未知'}） ·
                         支付金额：<span className="font-semibold text-[var(--price)]">¥{paymentAmount.toLocaleString('zh-CN')}</span>

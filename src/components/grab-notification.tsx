@@ -27,7 +27,7 @@ const RANDOM_ACCOUNTS = [
 ];
 
 const RANDOM_TIMES = ['刚刚', '1 分钟前', '2 分钟前', '3 分钟前'];
-const DEFAULT_COUPONS = ['抖音1,000元无门槛优惠券', '抖音5,000元无门槛优惠券', '抖音10,000元无门槛优惠券', '抖音50,000元无门槛优惠券'];
+const DEFAULT_COUPONS = ['抖音1,000元无门槛抵扣券', '抖音5,000元无门槛抵扣券', '抖音10,000元无门槛抵扣券', '抖音50,000元无门槛抵扣券'];
 
 function buildRandomRecords(couponNames: string[]): GrabRecord[] {
   const names = couponNames.length > 0 ? couponNames : DEFAULT_COUPONS;

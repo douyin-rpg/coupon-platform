@@ -92,7 +92,7 @@ export default function AdminCategoriesPage() {
       <div className="admin-page-head">
         <div>
           <h1 className="admin-page-title">分类管理</h1>
-          <p className="admin-page-sub">维护优惠券分类、排序与展示状态</p>
+          <p className="admin-page-sub">维护抵扣券分类、排序与展示状态</p>
         </div>
         <div className="admin-page-actions">
           <button className="dq-btn dq-btn-primary" onClick={() => { setName(''); setIcon(''); setSortOrder('0'); setAddOpen(true); }}>
@@ -128,12 +128,12 @@ export default function AdminCategoriesPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>新增分类</DialogTitle>
-            <DialogDescription>添加优惠券分类</DialogDescription>
+            <DialogDescription>添加抵扣券分类</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label>分类名称 *</Label>
-              <Input placeholder="如：官方优惠券" value={name} onChange={(e) => setName(e.target.value)} />
+              <Input placeholder="如：官方抵扣券" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>图标（Emoji）</Label>

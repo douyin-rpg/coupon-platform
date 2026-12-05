@@ -24,11 +24,11 @@ const categoryIconMap: Record<string, React.FC<{ className?: string }>> = {
   '抖音商城': ShoppingBagIcon,
   '抖+商城': FlashIcon,
   // 兼容历史分类命名
-  '官方优惠券': CouponIcon,
-  '主播优惠券': StreamIcon,
-  '商品优惠券': ShoppingBagIcon,
+  '官方抵扣券': CouponIcon,
+  '主播抵扣券': StreamIcon,
+  '商品抵扣券': ShoppingBagIcon,
   '黄金实物': GoldIcon,
-  '优惠券说明': InfoIcon,
+  '抵扣券说明': InfoIcon,
 };
 
 /** 首页六个入驻入口（文案沿用官网，素材沿用字节 CDN） */
@@ -278,7 +278,7 @@ export default function HomePage() {
               </div>
             )}
             {!activeSession && !nextSession && (
-              <div className="dq-glass mt-7 rounded-full px-5 py-2 text-xs text-white/75">当前非活动时间，请在活动时间内抢购优惠券</div>
+              <div className="dq-glass mt-7 rounded-full px-5 py-2 text-xs text-white/75">当前非活动时间，请在活动时间内抢购抵扣券</div>
             )}
           </div>
 
@@ -477,14 +477,14 @@ export default function HomePage() {
                 </div>
               ) : (
                 <div className="mb-3 rounded-lg border border-[var(--hairline)] bg-white px-4 py-2.5 text-center text-xs text-[var(--ink-3)] lg:hidden">
-                  当前非活动时间，请在活动时间内抢购优惠券
+                  当前非活动时间，请在活动时间内抢购抵扣券
                 </div>
               )}
 
               <div className="relative mb-3 md:hidden">
                 <input
                   type="text"
-                  placeholder="搜索优惠券..."
+                  placeholder="搜索抵扣券..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="dq-input dq-input-sm"
@@ -501,7 +501,7 @@ export default function HomePage() {
                 <div className="relative hidden w-60 md:block">
                   <input
                     type="text"
-                    placeholder="搜索优惠券..."
+                    placeholder="搜索抵扣券..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="dq-input dq-input-sm"
@@ -514,7 +514,7 @@ export default function HomePage() {
               {filteredCoupons.length === 0 ? (
                 <div className="dq-card flex flex-col items-center justify-center py-20">
                   <CouponIcon className="mb-4 h-14 w-14 text-[var(--ink-4)]/50" />
-                  <p className="text-[13px] text-[var(--ink-4)]">暂无优惠券</p>
+                  <p className="text-[13px] text-[var(--ink-4)]">暂无抵扣券</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 xl:grid-cols-4">

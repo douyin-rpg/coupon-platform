@@ -34,7 +34,7 @@ const sidebarGroups: SidebarGroup[] = [
   {
     label: '商品管理',
     items: [
-      { href: '/admin/coupons', label: '优惠券管理', Icon: CouponIcon },
+      { href: '/admin/coupons', label: '抵扣券管理', Icon: CouponIcon },
       { href: '/admin/categories', label: '分类管理', Icon: CategoryIcon },
       { href: '/admin/sessions', label: '场次管理', Icon: ClockIcon },
       { href: '/admin/banners', label: '轮播图管理', Icon: PicIcon },

@@ -128,7 +128,7 @@ export default function AdminCouponsPage() {
       if (res.ok && data.success) {
         setDialogOpen(false);
         resetForm();
-        setMessage({ type: 'success', text: editId ? '优惠券已更新' : '优惠券创建成功' });
+        setMessage({ type: 'success', text: editId ? '抵扣券已更新' : '抵扣券创建成功' });
         fetchData();
       } else {
         setMessage({ type: 'error', text: data.error || '操作失败' });
@@ -152,10 +152,10 @@ export default function AdminCouponsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('确定要删除该优惠券吗？')) return;
+    if (!confirm('确定要删除该抵扣券吗？')) return;
     try {
       const res = await fetch(`/api/admin/coupons?id=${id}`, { method: 'DELETE' });
-      if (res.ok) { setMessage({ type: 'success', text: '优惠券已删除' }); fetchData(); }
+      if (res.ok) { setMessage({ type: 'success', text: '抵扣券已删除' }); fetchData(); }
     } catch { /* ignore */ }
   };
 
@@ -163,12 +163,12 @@ export default function AdminCouponsPage() {
     <div className="admin-page">
       <div className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">优惠券管理</h1>
+          <h1 className="admin-page-title">抵扣券管理</h1>
           <p className="admin-page-sub">管理抢购券信息、库存与上下架状态</p>
         </div>
         <div className="admin-page-actions">
           <button className="dq-btn dq-btn-primary" onClick={openAdd}>
-            新增优惠券
+            新增抵扣券
           </button>
         </div>
       </div>
@@ -181,7 +181,7 @@ export default function AdminCouponsPage() {
 
       <div className="space-y-3">
         {coupons.length === 0 ? (
-          <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无优惠券</div>
+          <div className="dq-card py-14 text-center text-[13px] text-[var(--ink-4)]">暂无抵扣券</div>
         ) : (
           coupons.map((c) => (
             <div key={c.id} className="dq-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -221,17 +221,17 @@ export default function AdminCouponsPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editId ? '编辑优惠券' : '新增优惠券'}</DialogTitle>
-            <DialogDescription>{editId ? '修改优惠券信息' : '添加新的抢购优惠券'}</DialogDescription>
+            <DialogTitle>{editId ? '编辑抵扣券' : '新增抵扣券'}</DialogTitle>
+            <DialogDescription>{editId ? '修改抵扣券信息' : '添加新的抢购抵扣券'}</DialogDescription>
           </DialogHeader>
           <div className="max-h-[70vh] space-y-4 overflow-y-auto py-2">
             <div className="space-y-2">
               <Label>券名称 *</Label>
-              <Input placeholder="如：抖音1000元无门槛优惠券" value={name} onChange={(e) => setName(e.target.value)} />
+              <Input placeholder="如：抖音1000元无门槛抵扣券" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>描述</Label>
-              <Textarea placeholder="优惠券说明" value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Textarea placeholder="抵扣券说明" value={description} onChange={(e) => setDescription(e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -295,7 +295,7 @@ export default function AdminCouponsPage() {
               </div>
             </div>
             <button className="dq-btn dq-btn-primary w-full" onClick={handleSave} disabled={loading || !name || !price || !totalQuantity || !sessionId}>
-              {loading ? '保存中...' : editId ? '保存修改' : '创建优惠券'}
+              {loading ? '保存中...' : editId ? '保存修改' : '创建抵扣券'}
             </button>
           </div>
         </DialogContent>
