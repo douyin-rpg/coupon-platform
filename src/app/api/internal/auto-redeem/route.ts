@@ -96,12 +96,8 @@ export async function POST(request: NextRequest) {
     let skipped = 0;
     const errors: string[] = [];
     for (const item of pending || []) {
-      const outcome = await processRedemptionOne(
-        admin,
-        item.id,
-        'approve',
-        '系统自动审核：场次结束自动回兑',
-      );
+      // 自动审核不写审核备注
+      const outcome = await processRedemptionOne(admin, item.id, 'approve');
       if (!outcome.ok) {
         errors.push(`${item.id}: ${outcome.error}`);
         continue;
