@@ -13,6 +13,7 @@ export async function GET() {
     const { data: coupons, error } = await client
       .from("coupons")
       .select("*, grab_sessions(name), categories(name)")
+      .order("price", { ascending: true })
       .order("created_at", { ascending: false });
 
     if (error) throw new Error(`查询抵扣券失败: ${error.message}`);
