@@ -220,10 +220,11 @@ export default function KefuWorkbenchPage() {
       if (res.ok) {
         const data = await res.json();
         const raw = (data.conversations || []) as ConversationItem[];
-        const list = filter === 'pending' ? raw.filter(c => (c.unread_admin || 0) > 0) : raw;
+        // 待回复只算「进行中 + 有未读」，已结束会话无论是否有未读都不算
+        const openUnread = raw.filter(c => c.status === 'open' && (c.unread_admin || 0) > 0);
+        const list = filter === 'pending' ? openUnread : raw;
         setConversations(list);
-        const unread = list.filter(c => (c.unread_admin || 0) > 0).length;
-        setUnreadTotal(unread);
+        setUnreadTotal(openUnread.length);
         if (data.settings) {
           setSettings(data.settings as SupportSettings);
           if (!settingsInitRef.current) {
@@ -1831,6 +1832,7 @@ export default function KefuWorkbenchPage() {
               if (filter === 'all' && groups.length === 0) groups.push({ title: '全部会话', count: filtered.length, list: filtered });
               if (filter === 'open' && groups.length === 0) groups.push({ title: '进行中', count: filtered.length, list: filtered });
               if (filter === 'pending' && groups.length === 0) groups.push({ title: '待回复', count: filtered.length, list: filtered });
+              // 待回复只显示未处理的进行中会话，不展示已结束会话
               if (filter === 'closed' && groups.length === 0) groups.push({ title: '访问中', count: filtered.length, list: filtered });
               return groups.map(group => (
                 <div key={group.title}>

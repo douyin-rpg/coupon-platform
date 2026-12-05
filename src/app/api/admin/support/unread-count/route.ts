@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
     const { count, error } = await supabase
       .from('chat_conversations')
       .select('id', { count: 'exact', head: true })
+      .eq('status', 'open')
       .gt('unread_admin', 0);
 
     if (error) {
