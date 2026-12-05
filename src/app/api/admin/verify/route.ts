@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { verifyAdminAuth } from "@/lib/auth";
-import { resolvePrivateUrl } from "@/lib/private-storage";
+import { privateImageSrc } from "@/lib/private-image";
 
 // 获取待审核/所有实名认证列表
 export async function GET(request: NextRequest) {
@@ -32,8 +32,8 @@ export async function GET(request: NextRequest) {
   // 身份证照片：私有 bucket → 短期签名 URL（不把原始 key 暴露给前端）
   const usersWithUrls = await Promise.all(
     (users || []).map(async (user: Record<string, unknown>) => {
-      const frontUrl = user.id_card_front ? await resolvePrivateUrl(user.id_card_front as string, 12 * 60 * 60) : null;
-      const backUrl = user.id_card_back ? await resolvePrivateUrl(user.id_card_back as string, 12 * 60 * 60) : null;
+      const frontUrl = user.id_card_front ? privateImageSrc(user.id_card_front as string) : null;
+      const backUrl = user.id_card_back ? privateImageSrc(user.id_card_back as string) : null;
       const { id_card_front: _front, id_card_back: _back, ...rest } = user;
       void _front;
       void _back;

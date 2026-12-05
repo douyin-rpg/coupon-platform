@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { resolvePrivateUrl } from "@/lib/private-storage";
+import { privateImageSrc } from "@/lib/private-image";
 import { verifyAdminAuth, invalidateUserAuthCache } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 
@@ -33,8 +33,8 @@ export async function GET(
 		const isOnline = lastLoginAt ? (now.getTime() - lastLoginAt.getTime()) < 10 * 60 * 1000 : false;
 
 		// 身份证照片：私有 bucket → 短期签名 URL（替换原始 key，避免 key 暴露）
-		const idCardFront = user.id_card_front ? await resolvePrivateUrl(user.id_card_front as string, 12 * 60 * 60) : null;
-		const idCardBack = user.id_card_back ? await resolvePrivateUrl(user.id_card_back as string, 12 * 60 * 60) : null;
+		const idCardFront = user.id_card_front ? privateImageSrc(user.id_card_front as string) : null;
+		const idCardBack = user.id_card_back ? privateImageSrc(user.id_card_back as string) : null;
 
 		return NextResponse.json({
 			user: {

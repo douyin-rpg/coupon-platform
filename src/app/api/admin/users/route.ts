@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { verifyAdminAuth } from "@/lib/auth";
-import { resolvePrivateUrl } from "@/lib/private-storage";
+import { privateImageSrc } from "@/lib/private-image";
 
 // 获取所有用户列表
 export async function GET(request: NextRequest) {
@@ -58,8 +58,8 @@ export async function GET(request: NextRequest) {
 				const backKey = typeof raw.id_card_back === "string" ? raw.id_card_back : "";
 				return {
 					...u,
-					id_card_front_url: frontKey ? await resolvePrivateUrl(frontKey, 12 * 60 * 60) : null,
-					id_card_back_url: backKey ? await resolvePrivateUrl(backKey, 12 * 60 * 60) : null,
+					id_card_front_url: frontKey ? privateImageSrc(frontKey) : null,
+					id_card_back_url: backKey ? privateImageSrc(backKey) : null,
 				};
 			}),
 		);
