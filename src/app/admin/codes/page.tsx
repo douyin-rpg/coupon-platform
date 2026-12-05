@@ -82,15 +82,22 @@ export default function AdminCodesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('确定要删除该注册码吗？')) return;
+    const target = codes.find((c) => c.id === id);
+    const usedTip = target && target.current_uses > 0
+      ? '\n该注册码已有使用记录，删除后不影响已注册用户的账号。'
+      : '';
+    if (!confirm(`确定要删除该注册码吗？${usedTip}`)) return;
     try {
       const res = await fetch(`/api/admin/codes?id=${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setMessage({ type: 'success', text: '注册码已删除' });
         fetchCodes();
+      } else {
+        setMessage({ type: 'error', text: data.error || '删除失败' });
       }
     } catch {
-      // ignore
+      setMessage({ type: 'error', text: '网络错误' });
     }
   };
 
@@ -142,6 +149,9 @@ export default function AdminCodesPage() {
                   {isCodeExhausted(c) ? '已用完' : '可用'}
                 </Badge>
                 {!isCodeExhausted(c) && (
+                  <button className="dq-btn dq-btn-sm dq-btn-outline" onClick={() => handleDelete(c.id)}>删除</button>
+                )}
+                {isCodeExhausted(c) && (
                   <button className="dq-btn dq-btn-sm dq-btn-danger" onClick={() => handleDelete(c.id)}>删除</button>
                 )}
               </div>
