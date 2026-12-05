@@ -202,7 +202,7 @@ export default function CartPage() {
 
                   <div className="w-16 h-16 md:w-20 md:h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                     {item.coupon_image ? (
-                      <img src={item.coupon_image} alt={item.coupon_name} className="w-full h-full object-cover" />
+                      <img src={item.coupon_image} alt={item.coupon_name} className="w-full h-full object-contain" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1890FF]/10 to-[#00D4FF]/10">
                         <span className="text-xs text-[#1890FF]">¥{formatPrice(item.coupon_price)}</span>

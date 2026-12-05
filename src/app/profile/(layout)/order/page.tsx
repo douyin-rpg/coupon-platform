@@ -302,7 +302,7 @@ export default function OrderPage() {
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--hairline)] bg-[var(--surface-2)]">
                                 {o.coupon_image ? (
                                   // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={o.coupon_image} alt={o.coupon_name} className="h-full w-full object-cover" />
+                                  <img src={o.coupon_image} alt={o.coupon_name} className="h-full w-full object-contain" />
                                 ) : (
                                   <CreditCardIcon className="h-4 w-4 text-[var(--brand)]" />
                                 )}

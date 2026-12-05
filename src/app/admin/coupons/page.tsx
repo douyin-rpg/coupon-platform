@@ -187,7 +187,7 @@ export default function AdminCouponsPage() {
             <div key={c.id} className="dq-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                 {c.image_url ? (
-                  <img src={c.image_url} alt={c.name} className="h-12 w-12 flex-shrink-0 rounded-xl object-cover" />
+                  <img src={c.image_url} alt={c.name} className="h-12 w-12 flex-shrink-0 rounded-xl object-contain" />
                 ) : (
                   <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)]">
                     <span className="text-[13px] font-semibold text-[var(--brand)]">券</span>
@@ -266,7 +266,7 @@ export default function AdminCouponsPage() {
               </div>
               {imageUrl && (
                 <div className="mt-2">
-                  <img src={imageUrl} alt="预览" className="h-24 w-24 rounded-lg border border-[var(--hairline)] object-cover" />
+                  <img src={imageUrl} alt="预览" className="h-24 w-24 rounded-lg border border-[var(--hairline)] object-contain" />
                 </div>
               )}
             </div>

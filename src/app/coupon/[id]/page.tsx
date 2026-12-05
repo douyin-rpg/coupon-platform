@@ -233,7 +233,7 @@ export default function CouponDetailPage({ params }: { params: Promise<{ id: str
               <div className="relative aspect-square overflow-hidden bg-[var(--surface-3)]">
                 {coupon.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={coupon.image_url} alt={coupon.name} className="h-full w-full object-cover" />
+                  <img src={coupon.image_url} alt={coupon.name} className="h-full w-full object-contain" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-[var(--brand-soft)]">
                     <CouponIcon className="h-20 w-20 text-[var(--brand)]/30" />

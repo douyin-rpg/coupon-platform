@@ -527,7 +527,7 @@ export default function HomePage() {
                           fill
                           sizes="(max-width: 768px) 50vw, 25vw"
                           loading="lazy"
-                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                          className="object-contain transition-transform duration-500 group-hover:scale-105"
                         />
                         <span className="absolute bottom-2 left-2 rounded-md bg-white/95 px-2 py-0.5 text-[13px] font-bold tabular-nums text-[var(--price)] shadow-sm">
                           ¥{coupon.price.toLocaleString()}

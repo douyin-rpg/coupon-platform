@@ -190,7 +190,7 @@ export default function AdminOrdersPage() {
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--brand-soft)]">
                         {couponInfo?.image_url ? (
-                          <img src={couponInfo.image_url} alt="" className="h-full w-full object-cover" />
+                          <img src={couponInfo.image_url} alt="" className="h-full w-full object-contain" />
                         ) : (
                           <svg className="h-5 w-5 text-[var(--brand)]" viewBox="0 0 24 24" fill="none">
                             <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.5" />
